@@ -46,7 +46,10 @@ export default function RegisterPage() {
       </div>
 
       <footer className="mt-8 text-center text-xs text-fg-subtle">
-        OpinaAnime • El rincón privado para hablar de anime sin spoilers
+        OpinaAnime • El rincón privado para hablar de anime sin spoilers •{" "}
+        <Link href="/privacidad" className="underline underline-offset-2 hover:text-fg">
+          Privacidad
+        </Link>
       </footer>
     </main>
   );
