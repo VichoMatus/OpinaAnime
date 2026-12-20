@@ -383,7 +383,7 @@ export default function Dashboard({
       {/* Contenido Principal */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         {/* Hero */}
-        <section className="card relative mb-8 overflow-hidden p-6 sm:p-10">
+        <section className="card relative isolate mb-8 overflow-hidden p-6 sm:p-10">
           <div
             aria-hidden="true"
             className="bg-brand pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl"

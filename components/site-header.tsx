@@ -61,7 +61,7 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-glass backdrop-blur-xl backdrop-saturate-150">
+    <header className="sticky top-0 z-[100] border-b border-border bg-glass backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
         {/* Izquierda: Logo + Volver al foro opcional */}
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
