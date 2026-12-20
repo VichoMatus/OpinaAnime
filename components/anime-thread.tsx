@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useId } from "react";
+import { useState, useId, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
-import { ExternalLinkIcon, TrashIcon, ThumbsUpIcon } from "@/components/icons";
+import { ExternalLinkIcon, TrashIcon, ThumbsUpIcon, ThumbsDownIcon } from "@/components/icons";
 import {
   COMMENT_MAX,
+  DISLIKE_REASON_MIN,
   STATUS_LABELS,
+  applyReaction,
   commentDeleteBlock,
   getStatusBadgeClass,
   recommendationDeleteBlock,
@@ -33,6 +35,8 @@ export interface CommentItem {
   createdAt: string | Date;
   authorId: string;
   parentId?: string | null;
+  /** true si este comentario justifica un "No me gusta". */
+  isDislike?: boolean;
   author: {
     id: string;
     name: string | null;
@@ -61,13 +65,19 @@ export interface RecommendationDetail {
   comments: CommentItem[];
   votesCount: number;
   hasVoted: boolean;
+  dislikesCount: number;
+  hasDisliked: boolean;
 }
 
 interface AnimeThreadProps {
   recommendation: RecommendationDetail;
   currentUser: UserSession;
   notice?: string;
+  /** Abre el formulario de "No me gusta" al cargar (llegada desde el foro con ?dislike=1). */
+  openDislike?: boolean;
 }
+
+type ReactionCounts = Pick<RecommendationDetail, "votesCount" | "dislikesCount" | "hasVoted" | "hasDisliked">;
 
 const statusLabels: Record<string, string> = STATUS_LABELS;
 
@@ -106,12 +116,16 @@ export default function AnimeThread({
   recommendation: initialData,
   currentUser,
   notice,
+  openDislike = false,
 }: AnimeThreadProps) {
   const router = useRouter();
   const commentTextareaId = useId();
   const adminTierId = useId();
   const adminStatusId = useId();
   const adminReviewId = useId();
+  const dislikeTextareaId = useId();
+  const dislikeHintId = useId();
+  const dislikeTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [item, setItem] = useState<RecommendationDetail>(initialData);
   const [comments, setComments] = useState<CommentItem[]>(initialData.comments);
@@ -131,6 +145,20 @@ export default function AnimeThread({
   const [adminSaving, setAdminSaving] = useState(false);
   const [adminMessage, setAdminMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [threadError, setThreadError] = useState("");
+
+  const [dislikeOpen, setDislikeOpen] = useState(openDislike && !initialData.hasDisliked);
+  const [dislikeBody, setDislikeBody] = useState("");
+  const [dislikeGif, setDislikeGif] = useState<GifResult | null>(null);
+  const [dislikeSubmitting, setDislikeSubmitting] = useState(false);
+  const [dislikeError, setDislikeError] = useState("");
+
+  // Al abrir el formulario de "No me gusta", llevar el foco al comentario obligatorio.
+  useEffect(() => {
+    if (!dislikeOpen) return;
+    const textarea = dislikeTextareaRef.current;
+    textarea?.scrollIntoView({ behavior: "smooth", block: "center" });
+    textarea?.focus({ preventScroll: true });
+  }, [dislikeOpen]);
 
   const isAdmin = currentUser.role === "ADMIN";
   const isAuthor = item.authorId === currentUser.id;
@@ -166,44 +194,113 @@ export default function AnimeThread({
     }
   }
 
-  async function handleToggleVote() {
-    const prevHasVoted = item.hasVoted;
-    const prevVotesCount = item.votesCount;
-
-    const newHasVoted = !prevHasVoted;
-    const newVotesCount = newHasVoted ? prevVotesCount + 1 : Math.max(0, prevVotesCount - 1);
-
+  function setReaction(counts: ReactionCounts) {
     setItem((prev) => ({
       ...prev,
-      hasVoted: newHasVoted,
-      votesCount: newVotesCount,
+      votesCount: counts.votesCount,
+      dislikesCount: counts.dislikesCount,
+      hasVoted: counts.hasVoted,
+      hasDisliked: counts.hasDisliked,
     }));
+  }
+
+  async function handleToggleVote() {
+    const prev: ReactionCounts = {
+      votesCount: item.votesCount,
+      dislikesCount: item.dislikesCount,
+      hasVoted: item.hasVoted,
+      hasDisliked: item.hasDisliked,
+    };
+    const next = applyReaction(prev, "toggleLike");
+
+    // Actualización optimista (dar "me gusta" quita el "No me gusta").
+    setReaction({
+      ...next,
+      votesCount: Math.max(0, prev.votesCount + (next.hasVoted ? 1 : 0) - (prev.hasVoted ? 1 : 0)),
+      dislikesCount: Math.max(0, prev.dislikesCount - (prev.hasDisliked && !next.hasDisliked ? 1 : 0)),
+    });
+    if (next.hasVoted) setDislikeOpen(false);
 
     try {
       const res = await fetch(`/api/recommendations/${item.id}/vote`, {
         method: "POST",
       });
+      setReaction(res.ok ? await res.json() : prev);
+    } catch {
+      setReaction(prev);
+    }
+  }
 
+  function handleDislikeButton() {
+    setDislikeError("");
+    if (item.hasDisliked) {
+      handleRemoveDislike();
+      return;
+    }
+    setDislikeOpen((open) => !open);
+  }
+
+  async function handleRemoveDislike() {
+    const prev: ReactionCounts = {
+      votesCount: item.votesCount,
+      dislikesCount: item.dislikesCount,
+      hasVoted: item.hasVoted,
+      hasDisliked: item.hasDisliked,
+    };
+    setReaction({ ...prev, hasDisliked: false, dislikesCount: Math.max(0, prev.dislikesCount - 1) });
+    setThreadError("");
+
+    try {
+      const res = await fetch(`/api/recommendations/${item.id}/dislike`, { method: "DELETE" });
       if (res.ok) {
-        const data = await res.json();
-        setItem((prev) => ({
-          ...prev,
-          hasVoted: data.hasVoted,
-          votesCount: data.votesCount,
-        }));
+        setReaction(await res.json());
+        // El comentario sigue publicado, pero ya no justifica un dislike.
+        setComments((list) =>
+          list.map((c) => (c.isDislike && c.authorId === currentUser.id ? { ...c, isDislike: false } : c))
+        );
       } else {
-        setItem((prev) => ({
-          ...prev,
-          hasVoted: prevHasVoted,
-          votesCount: prevVotesCount,
-        }));
+        setReaction(prev);
+        const err = await res.json().catch(() => ({}));
+        setThreadError(err.error || "No se pudo quitar tu \"No me gusta\".");
       }
     } catch {
-      setItem((prev) => ({
-        ...prev,
-        hasVoted: prevHasVoted,
-        votesCount: prevVotesCount,
-      }));
+      setReaction(prev);
+      setThreadError("Error de conexión al quitar tu \"No me gusta\".");
+    }
+  }
+
+  async function handleSubmitDislike(e: React.FormEvent) {
+    e.preventDefault();
+    if (dislikeSubmitting) return;
+    if (dislikeBody.trim().length < DISLIKE_REASON_MIN) {
+      setDislikeError(`Explica por qué no te gusta con al menos ${DISLIKE_REASON_MIN} caracteres.`);
+      dislikeTextareaRef.current?.focus();
+      return;
+    }
+
+    setDislikeSubmitting(true);
+    setDislikeError("");
+    try {
+      const res = await fetch(`/api/recommendations/${item.id}/dislike`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: dislikeBody, gifUrl: dislikeGif?.url ?? null }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        setComments((prev) => [...prev, data.comment]);
+        setReaction(data);
+        setDislikeOpen(false);
+        setDislikeBody("");
+        setDislikeGif(null);
+      } else {
+        setDislikeError(data.error || "No pudimos registrar tu \"No me gusta\".");
+      }
+    } catch {
+      setDislikeError("Error de conexión al registrar tu \"No me gusta\".");
+    } finally {
+      setDislikeSubmitting(false);
     }
   }
 
@@ -356,7 +453,16 @@ export default function AnimeThread({
       });
 
       if (res.ok) {
+        const removed = comments.find((c) => c.id === commentId);
         setComments((prev) => prev.filter((c) => c.id !== commentId && c.parentId !== commentId));
+        // Borrar el comentario que justificaba un dislike también borra el dislike.
+        if (removed?.isDislike) {
+          setItem((prev) => ({
+            ...prev,
+            dislikesCount: Math.max(0, prev.dislikesCount - 1),
+            hasDisliked: removed.authorId === currentUser.id ? false : prev.hasDisliked,
+          }));
+        }
       } else {
         const err = await res.json();
         setCommentError(err.error || "No se pudo eliminar el comentario.");
@@ -399,6 +505,12 @@ export default function AnimeThread({
             {comment.author.role === "ADMIN" && (
               <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-white">
                 ADMIN
+              </span>
+            )}
+            {comment.isDislike && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-danger-border bg-danger-soft px-1.5 py-px text-[10px] font-semibold text-danger">
+                <ThumbsDownIcon className="h-3 w-3" />
+                No le gustó
               </span>
             )}
             <time
@@ -572,6 +684,25 @@ export default function AnimeThread({
                 </span>
               </button>
 
+              <button
+                type="button"
+                onClick={handleDislikeButton}
+                aria-expanded={item.hasDisliked ? undefined : dislikeOpen}
+                aria-controls={item.hasDisliked ? undefined : "dislike-form"}
+                className={`btn ${
+                  item.hasDisliked
+                    ? "btn-secondary border-danger-border bg-danger-soft text-danger"
+                    : "btn-secondary"
+                }`}
+                title={item.hasDisliked ? "Quitar mi \"No me gusta\" (tu comentario sigue publicado)" : "No me gusta (requiere un comentario)"}
+              >
+                <ThumbsDownIcon className="w-4 h-4" />
+                <span>
+                  {item.hasDisliked ? "Quitar No me gusta" : "No me gusta"}
+                  <span className="ml-1.5 tabular-nums opacity-80">{item.dislikesCount}</span>
+                </span>
+              </button>
+
               {canDeleteRecommendation && (
                 <button
                   type="button"
@@ -589,6 +720,80 @@ export default function AnimeThread({
       </section>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        {dislikeOpen && !item.hasDisliked && (
+          <section id="dislike-form" aria-labelledby={`${dislikeTextareaId}-title`} className="card mb-6 p-5 sm:p-6">
+            <h2 id={`${dislikeTextareaId}-title`} className="flex items-center gap-2 text-base font-extrabold text-fg">
+              <ThumbsDownIcon className="h-4 w-4 text-danger" />
+              No me gusta
+            </h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              Para marcar &quot;No me gusta&quot; tienes que explicar por qué. Tu comentario se publicará en el debate de este anime.
+              {item.hasVoted && " Se quitará tu me gusta."}
+            </p>
+
+            <form onSubmit={handleSubmitDislike} className="form-stack mt-4">
+              <div className="form-field">
+                <label htmlFor={dislikeTextareaId} className="form-label">
+                  ¿Por qué no te gusta? (obligatorio)
+                </label>
+                <textarea
+                  id={dislikeTextareaId}
+                  ref={dislikeTextareaRef}
+                  rows={3}
+                  required
+                  minLength={DISLIKE_REASON_MIN}
+                  maxLength={COMMENT_MAX}
+                  aria-describedby={dislikeHintId}
+                  aria-invalid={Boolean(dislikeError) || undefined}
+                  value={dislikeBody}
+                  onChange={(e) => setDislikeBody(e.target.value)}
+                  placeholder="Cuenta qué no te convenció, sin spoilers..."
+                  className="field resize-y"
+                />
+                <p
+                  id={dislikeHintId}
+                  className={`text-xs ${
+                    dislikeBody.trim().length >= DISLIKE_REASON_MIN ? "text-fg-subtle" : "text-fg-muted"
+                  }`}
+                >
+                  Mínimo {DISLIKE_REASON_MIN} caracteres · {dislikeBody.trim().length}/{COMMENT_MAX}
+                  {dislikeBody.trim().length < DISLIKE_REASON_MIN &&
+                    ` (faltan ${DISLIKE_REASON_MIN - dislikeBody.trim().length})`}
+                </p>
+              </div>
+
+              {dislikeGif && <GifAttachment gif={dislikeGif} onRemove={() => setDislikeGif(null)} />}
+
+              {dislikeError && (
+                <div role="alert" className="form-error">
+                  <span>{dislikeError}</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <GifPicker onSelect={setDislikeGif} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDislikeOpen(false);
+                    setDislikeError("");
+                  }}
+                  className="btn btn-ghost min-h-9 text-sm"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={dislikeSubmitting || dislikeBody.trim().length < DISLIKE_REASON_MIN}
+                  className="btn btn-primary min-h-9 text-sm"
+                >
+                  {dislikeSubmitting ? "Publicando..." : "Publicar y marcar No me gusta"}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
         {notice === "already_exists" && (
           <div role="status" className="form-notice mb-6 flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>

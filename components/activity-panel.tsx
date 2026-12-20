@@ -5,7 +5,7 @@ import Link from "next/link";
 import SiteHeader, { type HeaderUser } from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 import Avatar from "@/components/avatar";
-import { MessageSquareIcon, ThumbsUpIcon, TrashIcon } from "@/components/icons";
+import { MessageSquareIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon } from "@/components/icons";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
 import {
   STATUS_LABELS,
@@ -41,12 +41,20 @@ export interface ActivityData {
     createdAt: string;
     isReply: boolean;
     replies: number;
+    /** true si el comentario justifica un "No me gusta" vigente. */
+    isDislike?: boolean;
     anime: AnimeRef;
   }[];
   votes: { id: string; createdAt: string; anime: AnimeRef }[];
+  dislikes: {
+    id: string;
+    createdAt: string;
+    comment: { id: string; body: string; gifUrl: string | null };
+    anime: AnimeRef;
+  }[];
 }
 
-type Tab = "all" | "recommendations" | "comments" | "votes";
+type Tab = "all" | "recommendations" | "comments" | "votes" | "dislikes";
 type Notice = { text: string; type: "error" | "success" } | null;
 
 function formatDate(value: string) {
@@ -108,6 +116,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
         recommendations: d.recommendations.filter((r) => r.id !== rec.id),
         comments: d.comments.filter((c) => c.anime.id !== rec.id),
         votes: d.votes.filter((v) => v.anime.id !== rec.id),
+        dislikes: d.dislikes.filter((x) => x.anime.id !== rec.id),
       }));
       setNotice({ text: "Recomendación eliminada.", type: "success" });
     } catch {
@@ -131,7 +140,12 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
         setNotice({ text: await readError(res, "No se pudo eliminar el comentario."), type: "error" });
         return;
       }
-      setData((d) => ({ ...d, comments: d.comments.filter((c) => c.id !== comment.id) }));
+      // Si el comentario justificaba un "No me gusta", el dislike se borra con él.
+      setData((d) => ({
+        ...d,
+        comments: d.comments.filter((c) => c.id !== comment.id),
+        dislikes: d.dislikes.filter((x) => x.comment.id !== comment.id),
+      }));
       setData((d) => ({
         ...d,
         recommendations: d.recommendations.map((r) =>
@@ -172,6 +186,31 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
       setNotice({ text: `Quitaste tu me gusta de "${vote.anime.title}".`, type: "success" });
     } catch {
       setNotice({ text: "Error de conexión al quitar el me gusta.", type: "error" });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function removeDislike(dislike: ActivityData["dislikes"][number]) {
+    setBusyId(dislike.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/recommendations/${dislike.anime.id}/dislike`, { method: "DELETE" });
+      if (!res.ok) {
+        setNotice({ text: await readError(res, "No se pudo quitar el No me gusta."), type: "error" });
+        return;
+      }
+      setData((d) => ({
+        ...d,
+        dislikes: d.dislikes.filter((x) => x.id !== dislike.id),
+        comments: d.comments.map((c) => (c.id === dislike.comment.id ? { ...c, isDislike: false } : c)),
+      }));
+      setNotice({
+        text: `Quitaste tu No me gusta de "${dislike.anime.title}". Tu comentario sigue publicado.`,
+        type: "success",
+      });
+    } catch {
+      setNotice({ text: "Error de conexión al quitar el No me gusta.", type: "error" });
     } finally {
       setBusyId(null);
     }
@@ -245,6 +284,12 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             {" · "}
             {formatDate(comment.createdAt)}
           </p>
+          {comment.isDislike && (
+            <span className="mt-1 inline-flex items-center gap-1 rounded-md border border-danger-border bg-danger-soft px-1.5 py-px text-[10px] font-semibold text-danger">
+              <ThumbsDownIcon className="h-3 w-3" />
+              Justifica tu No me gusta
+            </span>
+          )}
           {comment.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-fg">{comment.body}</p>}
           {comment.gifUrl && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -301,10 +346,42 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
     );
   }
 
+  function renderDislike(dislike: ActivityData["dislikes"][number], showKind: boolean) {
+    return (
+      <li key={`d-${dislike.id}`} className="flex gap-4 p-4 sm:p-5">
+        <Thumb anime={dislike.anime} />
+        <div className="min-w-0 flex-1">
+          {showKind && <p className="text-xs font-semibold text-fg-subtle">No te gustó</p>}
+          <Link href={`/anime/${dislike.anime.id}`} className="font-semibold hover:text-primary">
+            {dislike.anime.title}
+          </Link>
+          <p className="mt-0.5 text-xs text-fg-subtle">
+            {statusLabel(dislike.anime.status)} · {formatDate(dislike.createdAt)}
+          </p>
+          {dislike.comment.body && (
+            <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words border-l-2 border-danger-border pl-2 text-sm text-fg-muted">
+              {dislike.comment.body}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={busyId === dislike.id}
+          onClick={() => removeDislike(dislike)}
+          title="Quita la marca; tu comentario sigue publicado"
+          className="btn btn-ghost min-h-8 self-start px-3 py-1 text-xs"
+        >
+          Quitar No me gusta
+        </button>
+      </li>
+    );
+  }
+
   const timeline = [
     ...data.recommendations.map((item) => ({ kind: "rec" as const, date: item.createdAt, item })),
     ...data.comments.map((item) => ({ kind: "comment" as const, date: item.createdAt, item })),
     ...data.votes.map((item) => ({ kind: "vote" as const, date: item.createdAt, item })),
+    ...data.dislikes.map((item) => ({ kind: "dislike" as const, date: item.createdAt, item })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const tabs: { id: Tab; label: string; count: number }[] = [
@@ -312,6 +389,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
     { id: "recommendations", label: "Recomendaciones", count: data.recommendations.length },
     { id: "comments", label: "Comentarios", count: data.comments.length },
     { id: "votes", label: "Me gusta", count: data.votes.length },
+    { id: "dislikes", label: "No me gusta", count: data.dislikes.length },
   ];
 
   const emptyText: Record<Tab, string> = {
@@ -319,6 +397,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
     recommendations: "Aún no has recomendado ningún anime.",
     comments: "Aún no has comentado en ningún debate.",
     votes: "Aún no le has dado me gusta a ninguna recomendación.",
+    dislikes: "No has marcado No me gusta en ningún anime.",
   };
 
   const rows =
@@ -328,13 +407,17 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             ? renderRecommendation(entry.item, true)
             : entry.kind === "comment"
               ? renderComment(entry.item, true)
-              : renderVote(entry.item, true)
+              : entry.kind === "vote"
+                ? renderVote(entry.item, true)
+                : renderDislike(entry.item, true)
         )
       : tab === "recommendations"
         ? data.recommendations.map((r) => renderRecommendation(r, false))
         : tab === "comments"
           ? data.comments.map((c) => renderComment(c, false))
-          : data.votes.map((v) => renderVote(v, false));
+          : tab === "votes"
+            ? data.votes.map((v) => renderVote(v, false))
+            : data.dislikes.map((x) => renderDislike(x, false));
 
   const label = currentUser.name || currentUser.email || "?";
 

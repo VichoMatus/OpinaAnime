@@ -19,6 +19,7 @@ export default async function AnimePage(props: AnimePageProps) {
   
   const id = params.id;
   const notice = searchParams.notice as string | undefined;
+  const openDislike = searchParams.dislike === "1";
 
   const rec = await prisma.recommendation.findUnique({
     where: { id },
@@ -32,12 +33,17 @@ export default async function AnimePage(props: AnimePageProps) {
           author: {
             select: { id: true, name: true, email: true, role: true },
           },
+          dislike: { select: { id: true } },
         },
       },
       _count: {
-        select: { comments: true, votes: true },
+        select: { comments: true, votes: true, dislikes: true },
       },
       votes: {
+        where: { userId: session.user.id },
+        select: { id: true },
+      },
+      dislikes: {
         where: { userId: session.user.id },
         select: { id: true },
       },
@@ -72,6 +78,7 @@ export default async function AnimePage(props: AnimePageProps) {
       createdAt: c.createdAt,
       authorId: c.authorId,
       parentId: c.parentId,
+      isDislike: Boolean(c.dislike),
       author: {
         id: c.author.id,
         name: c.author.name,
@@ -81,6 +88,8 @@ export default async function AnimePage(props: AnimePageProps) {
     })),
     votesCount: rec._count.votes,
     hasVoted: rec.votes.length > 0,
+    dislikesCount: rec._count.dislikes,
+    hasDisliked: rec.dislikes.length > 0,
   };
 
   return (
@@ -93,6 +102,7 @@ export default async function AnimePage(props: AnimePageProps) {
         role: (session.user.role as "ADMIN" | "USER") || "USER",
       }}
       notice={notice}
+      openDislike={openDislike}
     />
   );
 }

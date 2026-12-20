@@ -17,9 +17,13 @@ export default async function Home() {
         select: { id: true, name: true, email: true, role: true },
       },
       _count: {
-        select: { comments: true, votes: true },
+        select: { comments: true, votes: true, dislikes: true },
       },
       votes: {
+        where: { userId: session.user.id },
+        select: { id: true },
+      },
+      dislikes: {
         where: { userId: session.user.id },
         select: { id: true },
       },
@@ -46,6 +50,8 @@ export default async function Home() {
     commentsCount: item._count.comments,
     votesCount: item._count.votes,
     hasVoted: item.votes.length > 0,
+    dislikesCount: item._count.dislikes,
+    hasDisliked: item.dislikes.length > 0,
   }));
 
   const currentUser: UserSession = {

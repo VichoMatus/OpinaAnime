@@ -8,7 +8,7 @@ import AnimeSearch, { CatalogAnime } from "@/components/anime-search";
 import Avatar from "@/components/avatar";
 import TierList, { Tier } from "@/components/tier-list";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
-import { MessageSquareIcon, TrashIcon, ThumbsUpIcon, SearchIcon } from "@/components/icons";
+import { MessageSquareIcon, TrashIcon, ThumbsUpIcon, ThumbsDownIcon, SearchIcon } from "@/components/icons";
 import {
   OWNER_NAME,
   RATIONALE_MAX,
@@ -48,6 +48,8 @@ export interface ForumRecommendation {
   commentsCount: number;
   votesCount: number;
   hasVoted: boolean;
+  dislikesCount?: number;
+  hasDisliked?: boolean;
 }
 
 interface DashboardProps {
@@ -180,7 +182,15 @@ export default function Dashboard({
         const data = await res.json();
         setItems((prev) =>
           prev.map((it) =>
-            it.id === id ? { ...it, hasVoted: data.hasVoted, votesCount: data.votesCount } : it
+            it.id === id
+              ? {
+                  ...it,
+                  hasVoted: data.hasVoted,
+                  votesCount: data.votesCount,
+                  dislikesCount: data.dislikesCount,
+                  hasDisliked: data.hasDisliked,
+                }
+              : it
           )
         );
       } else {
@@ -834,7 +844,7 @@ export default function Dashboard({
                             )}
 
                             {/* Pie: votos, comentarios, debate */}
-                            <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs sm:text-sm">
+                            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-4 text-xs sm:text-sm">
                               <div className="flex min-w-0 items-center gap-1">
                                 <button
                                   type="button"
@@ -851,6 +861,24 @@ export default function Dashboard({
                                     {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
                                   </span>
                                 </button>
+
+                                <Link
+                                  href={item.hasDisliked ? `/anime/${item.id}` : `/anime/${item.id}?dislike=1`}
+                                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-1.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                                    item.hasDisliked
+                                      ? "bg-danger-soft text-danger"
+                                      : "text-fg-muted hover:text-fg hover:bg-surface-subtle"
+                                  }`}
+                                  title={
+                                    item.hasDisliked
+                                      ? "Marcaste No me gusta. Entra al debate para quitarlo."
+                                      : "No me gusta (tendrás que dejar un comentario)"
+                                  }
+                                  aria-label={`No me gusta: ${item.dislikesCount ?? 0}`}
+                                >
+                                  <ThumbsDownIcon className="w-4 h-4" />
+                                  <span>{item.dislikesCount ?? 0}</span>
+                                </Link>
 
                                 <Link
                                   href={`/anime/${item.id}`}
@@ -892,9 +920,9 @@ export default function Dashboard({
 
             {/* PESTAÑA 2: Viendo Actualmente */}
             {activeTab === "viendo" && (
-              <div>
+              <div className="space-y-6">
                 {watchingItems.length === 0 ? (
-                  <div className="card p-12 text-center">
+                  <div className="card p-10 text-center sm:p-12">
                     <p className="text-base font-bold text-fg">
                       Aún no hay ningún anime en estado &quot;Viendo actualmente&quot;.
                     </p>
@@ -903,38 +931,148 @@ export default function Dashboard({
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5">
-                    {watchingItems.map((item) => (
-                      <Link
-                        key={item.id}
-                        href={`/anime/${item.id}`}
-                        className="card card-hover group relative block aspect-[2/3] overflow-hidden focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={item.imageUrl}
-                          alt={item.title}
-                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                        <div
-                          aria-hidden="true"
-                          className="absolute inset-0 bg-gradient-to-t from-overlay-strong via-overlay/20 to-transparent"
-                        />
-                        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-overlay-strong px-2.5 py-1 text-[11px] font-bold text-tier-fg backdrop-blur-md">
-                                                    Viendo
-                        </span>
-                        <div className="absolute inset-x-0 bottom-0 p-3.5">
-                          <h3 className="text-sm sm:text-base font-bold text-tier-fg line-clamp-2">
-                            {item.title}
-                          </h3>
-                          <p className="mt-1 text-xs text-tier-fg/80">
-                            {item.commentsCount}{" "}
-                            {item.commentsCount === 1 ? "opinión" : "opiniones"}
-                          </p>
+                  <>
+                    {/* Serie destacada: la primera en curso */}
+                    {(() => {
+                      const spotlight = watchingItems[0];
+                      const authorLabel = spotlight.author.name || spotlight.author.email;
+                      return (
+                        <article className="card relative overflow-hidden" aria-labelledby={`viendo-${spotlight.id}`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={spotlight.imageUrl} alt="" aria-hidden="true" className="watch-spotlight-bg" />
+                          <div aria-hidden="true" className="watch-spotlight-veil" />
+
+                          <div className="relative grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-4 gap-y-4 p-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-x-6 sm:p-6">
+                            <Link
+                              href={`/anime/${spotlight.id}`}
+                              className="group relative block aspect-[2/3] overflow-hidden rounded-xl border border-border shadow-elevated sm:row-span-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={spotlight.imageUrl}
+                                alt={spotlight.title}
+                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                              {spotlight.tier && (
+                                <span
+                                  style={getTierBadgeStyle(spotlight.tier)}
+                                  className={`absolute left-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg border text-sm font-extrabold shadow-elevated ${getTierBadgeClass(spotlight.tier)}`}
+                                  title={`Tier ${spotlight.tier}`}
+                                >
+                                  {spotlight.tier}
+                                </span>
+                              )}
+                            </Link>
+
+                            <div className="flex min-w-0 flex-col justify-center sm:justify-end">
+                              <span className="inline-flex w-fit rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                                En curso con el grupo
+                              </span>
+                              <h3
+                                id={`viendo-${spotlight.id}`}
+                                className="mt-2 font-display text-xl font-extrabold leading-tight text-fg line-clamp-3 sm:text-3xl"
+                              >
+                                {spotlight.title}
+                              </h3>
+                              <div className="mt-2.5 flex min-w-0 items-center gap-2 text-xs text-fg-muted">
+                                <Avatar label={authorLabel} size="sm" />
+                                <span className="min-w-0 truncate">
+                                  Lo recomendó <span className="font-semibold text-fg">{authorLabel}</span>
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="col-span-2 flex min-w-0 flex-col gap-4 sm:col-span-1 sm:col-start-2">
+                              {spotlight.rationale && (
+                                <p className="text-sm leading-relaxed text-fg-muted line-clamp-3">
+                                  {spotlight.rationale}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg-muted">
+                                  <MessageSquareIcon className="h-4 w-4" />
+                                  {spotlight.commentsCount} {spotlight.commentsCount === 1 ? "opinión" : "opiniones"}
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg-muted">
+                                  <ThumbsUpIcon className="h-4 w-4" />
+                                  {spotlight.votesCount} {spotlight.votesCount === 1 ? "voto" : "votos"}
+                                </span>
+                                <Link
+                                  href={`/anime/${spotlight.id}`}
+                                  className="btn btn-primary w-full text-sm sm:ml-auto sm:w-auto"
+                                >
+                                  Entrar al debate
+                                </Link>
+                              </div>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })()}
+
+                    {/* Resto de series en curso */}
+                    {watchingItems.length > 1 && (
+                      <div>
+                        <h3 className="mb-3 text-sm font-bold text-fg-muted">También en curso</h3>
+                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+                          {watchingItems.slice(1).map((item) => {
+                            const authorLabel = item.author.name || item.author.email;
+                            return (
+                              <Link
+                                key={item.id}
+                                href={`/anime/${item.id}`}
+                                className="card card-hover group flex flex-col overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              >
+                                <div className="relative aspect-[3/4] overflow-hidden bg-surface-subtle">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={item.title}
+                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                  />
+                                  <div
+                                    aria-hidden="true"
+                                    className="absolute inset-0 bg-gradient-to-t from-overlay-strong via-overlay/25 to-transparent"
+                                  />
+                                  <div className="absolute left-2.5 right-2.5 top-2.5 flex items-start justify-between gap-2">
+                                    <span className="inline-flex rounded-full bg-overlay-strong px-2.5 py-1 text-[11px] font-bold text-tier-fg backdrop-blur-md">
+                                      Viendo
+                                    </span>
+                                    {item.tier && (
+                                      <span
+                                        style={getTierBadgeStyle(item.tier)}
+                                        className={`flex h-8 w-8 items-center justify-center rounded-lg border text-sm font-extrabold shadow-elevated ${getTierBadgeClass(item.tier)}`}
+                                        title={`Tier ${item.tier}`}
+                                      >
+                                        {item.tier}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <h4 className="absolute inset-x-0 bottom-0 p-3 font-display text-sm font-extrabold leading-tight text-tier-fg line-clamp-2 drop-shadow sm:text-base">
+                                    {item.title}
+                                  </h4>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 p-3 text-xs text-fg-muted">
+                                  <span className="flex min-w-0 items-center gap-1.5">
+                                    <Avatar label={authorLabel} size="sm" />
+                                    <span className="min-w-0 truncate">{authorLabel}</span>
+                                  </span>
+                                  <span
+                                    className="inline-flex shrink-0 items-center gap-1 font-semibold"
+                                    title={`${item.commentsCount} ${item.commentsCount === 1 ? "opinión" : "opiniones"}`}
+                                  >
+                                    <MessageSquareIcon className="h-4 w-4" />
+                                    <span>{item.commentsCount}</span>
+                                    <span className="sr-only">{item.commentsCount === 1 ? "opinión" : "opiniones"}</span>
+                                  </span>
+                                </div>
+                              </Link>
+                            );
+                          })}
                         </div>
-                      </Link>
-                    ))}
-                  </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { SearchIcon, ThumbsUpIcon, TrashIcon } from "@/components/icons";
+import { SearchIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon } from "@/components/icons";
 
 afterEach(cleanup);
 
@@ -17,9 +17,10 @@ describe("components/icons (smoke)", () => {
       <>
         <SearchIcon />
         <ThumbsUpIcon filled />
+        <ThumbsDownIcon />
       </>,
     );
-    expect(container.querySelectorAll("svg")).toHaveLength(2);
+    expect(container.querySelectorAll("svg")).toHaveLength(3);
     expect(container.querySelector("svg")?.getAttribute("class")).toBe("w-4 h-4");
   });
 });

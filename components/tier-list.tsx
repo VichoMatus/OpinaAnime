@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import Link from "next/link";
 import {
   DragDropContext,
@@ -242,72 +242,83 @@ export default function TierList({
   const bankItems = items.filter(
     (item) => item.status === "COMPLETED" && item.tier === null
   );
+  const rankedCount = items.filter((i) => i.tier !== null).length;
+
+  // Resumen por tier: cuántos animes hay en cada fila
+  const tierSummary = (
+    <ul className="flex flex-wrap gap-1.5" aria-label="Animes por tier">
+      {TIER_CONFIGS.map((tier) => (
+        <li
+          key={tier.name}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pl-0.5 pr-2.5 text-xs font-semibold text-fg-muted"
+        >
+          <span
+            style={tier.badgeStyle}
+            className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-extrabold"
+          >
+            {tier.name}
+          </span>
+          <span>
+            <span className="sr-only">Tier {tier.name}: </span>
+            {getTierItems(tier.name).length}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 
   // Si no está montado (SSR en Next.js) o es usuario normal, se muestra la vista estática ordenada
   if (!mounted || !isAdmin) {
     return (
       <div className="w-full space-y-4 font-sans">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-surface p-4 shadow-card">
-          <p className="text-sm text-fg-muted">
-            Toca cualquier portada para leer la reseña y sumarte a las opiniones. Dentro de cada fila están ordenados del favorito al menos favorito.
+        <div className="card flex flex-col gap-3 p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h2 className="font-display text-lg font-extrabold text-fg sm:text-xl">
+              Clasificación de animes terminados
+            </h2>
+            <span className="text-xs font-semibold text-fg-muted">
+              {rankedCount} {rankedCount === 1 ? "anime clasificado" : "animes clasificados"}
+            </span>
+          </div>
+          <p className="text-sm leading-relaxed text-fg-muted">
+            Toca cualquier portada para leer la reseña y sumarte a las opiniones. En cada fila van del
+            favorito (puesto 1) al menos favorito, de izquierda a derecha.
           </p>
-          <span className="shrink-0 rounded-full bg-surface-subtle px-3 py-1 text-xs font-semibold text-fg-muted border border-border">
-            {items.filter((i) => i.tier !== null).length} animes clasificados
-          </span>
+          {tierSummary}
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-elevated divide-y divide-border">
+        <div className="space-y-2.5">
           {TIER_CONFIGS.map((tier) => {
             const tierItems = getTierItems(tier.name);
 
             return (
-              <div
+              <section
                 key={tier.name}
-                className="flex min-h-[112px] bg-surface"
+                aria-label={`Tier ${tier.name}: ${tier.subtitle}`}
+                className="tier-row"
+                style={tierColorVars(tier.name)}
               >
-                {/* Etiqueta del Tier */}
-                <div
-                  style={tier.badgeStyle}
-                  className="w-20 sm:w-28 flex flex-col items-center justify-center shrink-0 select-none border-r border-border p-2 text-center"
-                >
-                  <span className="font-display font-extrabold text-2xl sm:text-3xl leading-none">
-                    {tier.name}
-                  </span>
-                  <span className="mt-1 text-[10px] font-semibold opacity-90 hidden sm:block">
-                    {tier.subtitle}
-                  </span>
-                </div>
+                <TierLabel name={tier.name} subtitle={tier.subtitle} count={tierItems.length} />
 
-                {/* Contenedor de portadas */}
-                <div className="flex-1 p-3 flex flex-wrap gap-3 items-center bg-surface-subtle/40">
+                <div className="flex min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
                   {tierItems.length === 0 ? (
-                    <span className="text-fg-subtle text-sm italic pl-2 select-none">
-                      Aún no hay animes clasificados en el Tier {tier.name}
+                    <span className="select-none pl-1 text-sm text-fg-subtle">
+                      Aún no hay animes en el Tier {tier.name}
                     </span>
                   ) : (
-                    tierItems.map((item) => (
+                    tierItems.map((item, index) => (
                       <Link
                         key={item.id}
                         href={`/anime/${item.id}`}
                         title={`${item.title} — Ver opiniones`}
-                        className="relative group w-20 h-28 sm:w-24 sm:h-32 rounded-xl overflow-hidden border border-border-strong bg-surface shrink-0 hover:scale-105 hover:border-primary focus-visible:outline-2 focus-visible:outline-ring transition-all shadow-card"
+                        className="tier-poster group"
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={item.imageUrl}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-overlay-strong via-overlay to-transparent p-2 pt-5 opacity-95 group-hover:opacity-100 transition-opacity">
-                          <span className="block text-[11px] text-tier-fg font-semibold line-clamp-2 leading-tight">
-                            {item.title}
-                          </span>
-                        </div>
+                        <PosterFace item={item} rank={index + 1} />
                       </Link>
                     ))
                   )}
                 </div>
-              </div>
+              </section>
             );
           })}
         </div>
@@ -317,14 +328,26 @@ export default function TierList({
 
   // Vista de ADMIN con Drag and Drop (@hello-pangea/dnd) con soporte de reordenamiento
   return (
-    <div className="w-full space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-border bg-surface p-4 shadow-card">
-        <p className="text-sm text-fg-muted">
-          <strong className="font-semibold text-primary">Modo Administrador:</strong> Arrastra las portadas para ordenarlas dentro de cada tier (de mejor a peor, de izquierda a derecha) o muévelas entre filas.
+    <div className="w-full space-y-4 font-sans">
+      <div className="card flex flex-col gap-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-display text-lg font-extrabold text-fg sm:text-xl">
+              Clasificación de animes terminados
+            </h2>
+            <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
+              Modo administrador
+            </span>
+          </div>
+          <span className="text-xs font-semibold text-fg-muted">
+            {rankedCount} en tiers · {bankItems.length} por clasificar
+          </span>
+        </div>
+        <p className="text-sm leading-relaxed text-fg-muted">
+          Arrastra las portadas para ordenarlas dentro de cada tier (de mejor a peor, de izquierda a
+          derecha) o muévelas entre filas.
         </p>
-        <span className="shrink-0 rounded-full bg-surface-subtle px-3 py-1 text-xs font-semibold text-fg-muted border border-border">
-          {items.filter((i) => i.tier !== null).length} en tiers • {bankItems.length} por clasificar
-        </span>
+        {tierSummary}
       </div>
 
       {errorMessage && (
@@ -341,28 +364,19 @@ export default function TierList({
       )}
 
       <DragDropContext onDragEnd={handleDragEnd}>
-        {/* Cuadrícula de Tier List */}
-        <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-elevated divide-y divide-border">
+        {/* Filas de la Tier List */}
+        <div className="space-y-2.5">
           {TIER_CONFIGS.map((tier) => {
             const tierItems = getTierItems(tier.name);
 
             return (
-              <div
+              <section
                 key={tier.name}
-                className="flex min-h-[116px] bg-surface"
+                aria-label={`Tier ${tier.name}: ${tier.subtitle}`}
+                className="tier-row"
+                style={tierColorVars(tier.name)}
               >
-                {/* Etiqueta del Tier */}
-                <div
-                  style={tier.badgeStyle}
-                  className="w-20 sm:w-28 flex flex-col items-center justify-center shrink-0 select-none border-r border-border p-2 text-center"
-                >
-                  <span className="font-display font-extrabold text-2xl sm:text-3xl leading-none">
-                    {tier.name}
-                  </span>
-                  <span className="mt-1 text-[10px] font-semibold opacity-90 hidden sm:block">
-                    {tier.subtitle}
-                  </span>
-                </div>
+                <TierLabel name={tier.name} subtitle={tier.subtitle} count={tierItems.length} />
 
                 {/* Zona Droppable para portadas */}
                 <Droppable droppableId={tier.name} direction="horizontal">
@@ -370,10 +384,8 @@ export default function TierList({
                     <div
                       ref={provided.innerRef}
                       {...provided.droppableProps}
-                      className={`flex-1 p-3 flex flex-wrap gap-3 items-center transition-colors min-h-[116px] ${
-                        snapshot.isDraggingOver
-                          ? "bg-primary-soft/50 ring-2 ring-inset ring-primary"
-                          : "bg-surface-subtle/40"
+                      className={`flex min-h-[7.5rem] min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2.5 transition-colors sm:gap-3 sm:p-3 ${
+                        snapshot.isDraggingOver ? "bg-primary-soft/50 ring-2 ring-inset ring-primary" : ""
                       }`}
                     >
                       {tierItems.map((item, index) => (
@@ -387,65 +399,50 @@ export default function TierList({
                               ref={dragProvided.innerRef}
                               {...dragProvided.draggableProps}
                               {...dragProvided.dragHandleProps}
-                              className={`relative group w-20 h-28 sm:w-24 sm:h-32 rounded-xl overflow-hidden border bg-surface shrink-0 cursor-grab active:cursor-grabbing transition-transform ${
+                              className={`tier-poster group cursor-grab active:cursor-grabbing ${
                                 dragSnapshot.isDragging
-                                  ? "shadow-modal scale-105 z-50 ring-2 ring-primary border-primary"
-                                  : "border-border-strong hover:border-primary shadow-card"
+                                  ? "z-50 scale-105 border-primary shadow-modal ring-2 ring-primary"
+                                  : "hover:border-primary"
                               }`}
                               title={`${item.title} (Posición #${index + 1} en Tier ${tier.name})`}
                             >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={item.imageUrl}
-                                alt={item.title}
-                                className="w-full h-full object-cover pointer-events-none select-none"
+                              <PosterFace item={item} rank={index + 1} />
+                              <DebateOverlay
+                                id={item.id}
+                                title={item.title}
+                                isDragging={dragSnapshot.isDragging}
                               />
-                              <Link
-                                href={`/anime/${item.id}`}
-                                className="absolute inset-0 bg-overlay-strong opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-2 text-center"
-                                onClick={(e) => {
-                                  if (dragSnapshot.isDragging) e.preventDefault();
-                                }}
-                              >
-                                <span className="text-[11px] text-tier-fg font-semibold line-clamp-2 leading-tight">
-                                  {item.title}
-                                </span>
-                                <span className="text-[10px] text-warning-border underline font-semibold">
-                                  Ver debate
-                                </span>
-                              </Link>
                             </div>
                           )}
                         </Draggable>
                       ))}
                       {provided.placeholder}
                       {tierItems.length === 0 && !snapshot.isDraggingOver && (
-                        <span className="text-fg-subtle text-sm italic pl-2 select-none">
+                        <span className="select-none pl-1 text-sm text-fg-subtle">
                           Arrastra series aquí para clasificarlas en el Tier {tier.name}
                         </span>
                       )}
                     </div>
                   )}
                 </Droppable>
-              </div>
+              </section>
             );
           })}
         </div>
 
         {/* Banco de Series Terminadas (Solo Admin) */}
-        <div className="mt-6 rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-card">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-4 border-b border-border gap-2">
-            <div>
-              <h3 className="text-base font-bold text-fg flex items-center gap-2">
-                <span>Banco de animes terminados sin clasificar</span>
-                <span className="text-xs font-semibold text-fg-muted bg-surface-subtle px-2.5 py-0.5 rounded-full border border-border">
-                  {bankItems.length}
-                </span>
-              </h3>
-              <p className="text-sm text-fg-muted mt-1">
-                Animes marcados como <strong className="text-success">Terminado</strong> que aún no tienen un tier asignado. Arrástralos hacia la fila que prefieras.
-              </p>
-            </div>
+        <section className="card mt-6 p-4 sm:p-6" aria-labelledby="tier-bank-title">
+          <div className="mb-4 flex flex-col gap-1">
+            <h3 id="tier-bank-title" className="flex items-center gap-2 text-base font-bold text-fg">
+              <span>Terminados sin clasificar</span>
+              <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">
+                {bankItems.length}
+              </span>
+            </h3>
+            <p className="text-sm text-fg-muted">
+              Animes marcados como <strong className="text-success">Terminado</strong> que aún no tienen
+              un tier asignado. Arrástralos hacia la fila que prefieras.
+            </p>
           </div>
 
           <Droppable droppableId="BANK" direction="horizontal">
@@ -453,15 +450,15 @@ export default function TierList({
               <div
                 ref={provided.innerRef}
                 {...provided.droppableProps}
-                className={`rounded-xl border border-dashed border-border-strong p-4 min-h-[132px] flex flex-wrap gap-3 items-center transition-colors ${
+                className={`flex min-h-[132px] flex-wrap items-center gap-2 rounded-xl border border-dashed border-border-strong p-3 transition-colors sm:gap-3 sm:p-4 ${
                   snapshot.isDraggingOver
                     ? "bg-primary-soft/40 ring-2 ring-inset ring-primary"
                     : "bg-surface-subtle/50"
                 }`}
               >
                 {bankItems.length === 0 && !snapshot.isDraggingOver ? (
-                  <div className="w-full text-center py-6 text-fg-subtle text-sm">
-                    ¡Todo al día! No hay animes terminados pendientes de clasificar en el banco.
+                  <div className="w-full py-6 text-center text-sm text-fg-subtle">
+                    Todo al día: no hay animes terminados pendientes de clasificar.
                   </div>
                 ) : (
                   bankItems.map((item, index) => (
@@ -475,33 +472,19 @@ export default function TierList({
                           ref={dragProvided.innerRef}
                           {...dragProvided.draggableProps}
                           {...dragProvided.dragHandleProps}
-                          className={`relative group w-20 h-28 sm:w-24 sm:h-32 rounded-xl overflow-hidden border bg-surface shrink-0 cursor-grab active:cursor-grabbing transition-transform ${
+                          className={`tier-poster group cursor-grab active:cursor-grabbing ${
                             dragSnapshot.isDragging
-                              ? "shadow-modal scale-105 z-50 ring-2 ring-primary border-primary"
-                              : "border-border-strong hover:border-primary shadow-card"
+                              ? "z-50 scale-105 border-primary shadow-modal ring-2 ring-primary"
+                              : "hover:border-primary"
                           }`}
                           title={`${item.title} (Arrastrar a la Tier List)`}
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={item.imageUrl}
-                            alt={item.title}
-                            className="w-full h-full object-cover pointer-events-none select-none"
+                          <PosterFace item={item} />
+                          <DebateOverlay
+                            id={item.id}
+                            title={item.title}
+                            isDragging={dragSnapshot.isDragging}
                           />
-                          <Link
-                            href={`/anime/${item.id}`}
-                            className="absolute inset-0 bg-overlay-strong opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-2 text-center"
-                            onClick={(e) => {
-                              if (dragSnapshot.isDragging) e.preventDefault();
-                            }}
-                          >
-                            <span className="text-[11px] text-tier-fg font-semibold line-clamp-2 leading-tight">
-                              {item.title}
-                            </span>
-                            <span className="text-[10px] text-warning-border underline font-semibold">
-                              Ver debate
-                            </span>
-                          </Link>
                         </div>
                       )}
                     </Draggable>
@@ -511,8 +494,74 @@ export default function TierList({
               </div>
             )}
           </Droppable>
-        </div>
+        </section>
       </DragDropContext>
     </div>
+  );
+}
+
+/** Variable CSS con el color del tier, usada por .tier-row y .tier-label. */
+function tierColorVars(name: Tier): CSSProperties {
+  return { "--tier-color": `var(--tier-${name.toLowerCase()})` } as CSSProperties;
+}
+
+function TierLabel({ name, subtitle, count }: { name: Tier; subtitle: string; count: number }) {
+  return (
+    <div className="tier-label" aria-hidden="true">
+      <span className="font-display text-3xl font-extrabold leading-none sm:text-4xl">{name}</span>
+      <span className="mt-1.5 hidden text-[11px] font-semibold leading-tight sm:block">{subtitle}</span>
+      <span className="mt-1 text-[10px] font-semibold leading-tight opacity-90 sm:text-[11px]">
+        {count} {count === 1 ? "anime" : "animes"}
+      </span>
+    </div>
+  );
+}
+
+/** Portada con degradado y título legible; `rank` muestra el puesto dentro de la fila. */
+function PosterFace({ item, rank }: { item: TierRecommendation; rank?: number }) {
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={item.imageUrl}
+        alt={item.title}
+        draggable={false}
+        className="pointer-events-none h-full w-full select-none object-cover transition-transform duration-500 group-hover:scale-105"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-overlay-strong via-overlay/25 to-transparent"
+      />
+      {rank !== undefined && (
+        <span className="tier-rank">
+          <span className="sr-only">Puesto </span>
+          {rank}
+        </span>
+      )}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 p-1.5 text-[10px] font-semibold leading-tight text-tier-fg sm:p-2 sm:text-[11px]"
+      >
+        <span className="line-clamp-2">{item.title}</span>
+      </span>
+    </>
+  );
+}
+
+/** En modo admin, la portada es el asa de arrastre; este enlace abre el debate al tocarla. */
+function DebateOverlay({ id, title, isDragging }: { id: string; title: string; isDragging: boolean }) {
+  return (
+    <Link
+      href={`/anime/${id}`}
+      aria-label={`Ver debate de ${title}`}
+      className="tier-poster-link absolute inset-0 flex items-center justify-center rounded-[inherit] bg-overlay opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+      onClick={(e) => {
+        if (isDragging) e.preventDefault();
+      }}
+    >
+      <span className="rounded-full bg-overlay-strong px-2 py-1 text-[10px] font-bold text-tier-fg">
+        Ver debate
+      </span>
+    </Link>
   );
 }

@@ -661,3 +661,136 @@ button {
     animation-duration: 0.01ms !important;
   }
 }
+
+@layer components {
+  /* Tier List: fila con tinte del color de su tier (--tier-color se define inline) */
+  .tier-row {
+    --tier-color: var(--tier-e);
+    display: flex;
+    min-height: 7.5rem;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    border: 1px solid color-mix(in srgb, var(--tier-color) 30%, var(--border));
+    background-color: var(--glass);
+    background-image: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--tier-color) 14%, transparent),
+      transparent 60%
+    );
+    box-shadow: var(--shadow-sm);
+    backdrop-filter: blur(14px) saturate(1.2);
+    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  }
+
+  .tier-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 4rem;
+    padding: 0.5rem;
+    text-align: center;
+    user-select: none;
+    color: var(--tier-fg);
+    background-image: linear-gradient(
+      160deg,
+      var(--tier-color),
+      color-mix(in srgb, var(--tier-color) 72%, black)
+    );
+  }
+
+  @media (min-width: 640px) {
+    .tier-label {
+      width: 7rem;
+    }
+  }
+
+  /* Portada dentro de la Tier List */
+  .tier-poster {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: 4.75rem;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background-color: var(--bg-subtle);
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+
+  @media (min-width: 640px) {
+    .tier-poster {
+      width: 6.5rem;
+    }
+  }
+
+  a.tier-poster:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  }
+
+  .tier-poster:focus-visible,
+  .tier-poster-link:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Puesto dentro de la fila (1 = favorito) */
+  .tier-rank {
+    position: absolute;
+    left: 0.3rem;
+    top: 0.3rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.3rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--tier-fg);
+    background-color: var(--overlay-strong);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  /* Viendo Actualmente: fondo difuminado con la portada destacada */
+  .watch-spotlight-bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.15);
+    filter: blur(28px) saturate(1.3);
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .watch-spotlight-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface) 55%, transparent),
+      color-mix(in srgb, var(--surface) 88%, transparent) 55%
+    );
+  }
+
+  @media (min-width: 640px) {
+    .watch-spotlight-veil {
+      background-image: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--surface) 35%, transparent),
+        color-mix(in srgb, var(--surface) 90%, transparent) 45%
+      );
+    }
+  }
+}

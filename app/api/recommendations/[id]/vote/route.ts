@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/prisma";
+import { getReactionState } from "@/lib/reactions";
 import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
+/**
+ * Alterna el "me gusta". Al darlo, si el usuario tenía "No me gusta" se le quita
+ * (son excluyentes); el comentario que justificaba el dislike queda publicado.
+ */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -27,42 +32,25 @@ export async function POST(
     );
   }
 
-  // Buscar si el usuario ya votó (usando la clave única compuesta userId_recommendationId)
   const existingVote = await prisma.vote.findUnique({
-    where: {
-      userId_recommendationId: {
-        userId,
-        recommendationId,
-      },
-    },
+    where: { userId_recommendationId: { userId, recommendationId } },
+    select: { id: true },
   });
-
-  let hasVoted = false;
 
   if (existingVote) {
-    // Si ya votó -> eliminar voto (quitar like)
-    await prisma.vote.delete({
-      where: { id: existingVote.id },
-    });
-    hasVoted = false;
+    // Ya votó -> quitar like
+    await prisma.vote.deleteMany({ where: { id: existingVote.id } });
   } else {
-    // Si no ha votado -> crear voto (dar like)
-    await prisma.vote.create({
-      data: {
-        userId,
-        recommendationId,
-      },
-    });
-    hasVoted = true;
+    // Dar like y quitar el dislike, si lo había
+    await prisma.$transaction([
+      prisma.dislike.deleteMany({ where: { userId, recommendationId } }),
+      prisma.vote.upsert({
+        where: { userId_recommendationId: { userId, recommendationId } },
+        create: { userId, recommendationId },
+        update: {},
+      }),
+    ]);
   }
 
-  // Obtener el conteo total actualizado
-  const votesCount = await prisma.vote.count({
-    where: { recommendationId },
-  });
-
-  return NextResponse.json({
-    hasVoted,
-    votesCount,
-  });
+  return NextResponse.json(await getReactionState(recommendationId, userId));
 }

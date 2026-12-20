@@ -12,7 +12,7 @@ export default async function ActivityPage() {
 
   const animeSelect = { id: true, title: true, imageUrl: true, status: true } as const;
 
-  const [recommendations, comments, votes] = await Promise.all([
+  const [recommendations, comments, votes, dislikes] = await Promise.all([
     prisma.recommendation.findMany({
       where: { authorId: userId },
       orderBy: { createdAt: "desc" },
@@ -35,6 +35,7 @@ export default async function ActivityPage() {
         gifUrl: true,
         createdAt: true,
         parentId: true,
+        dislike: { select: { id: true } },
         _count: { select: { replies: true } },
         recommendation: { select: animeSelect },
       },
@@ -43,6 +44,16 @@ export default async function ActivityPage() {
       where: { userId },
       orderBy: { createdAt: "desc" },
       select: { id: true, createdAt: true, recommendation: { select: animeSelect } },
+    }),
+    prisma.dislike.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        createdAt: true,
+        comment: { select: { id: true, body: true, gifUrl: true } },
+        recommendation: { select: animeSelect },
+      },
     }),
   ]);
 
@@ -64,9 +75,16 @@ export default async function ActivityPage() {
       createdAt: c.createdAt.toISOString(),
       isReply: Boolean(c.parentId),
       replies: c._count.replies,
+      isDislike: Boolean(c.dislike),
       anime: c.recommendation,
     })),
     votes: votes.map((v) => ({ id: v.id, createdAt: v.createdAt.toISOString(), anime: v.recommendation })),
+    dislikes: dislikes.map((d) => ({
+      id: d.id,
+      createdAt: d.createdAt.toISOString(),
+      comment: d.comment,
+      anime: d.recommendation,
+    })),
   };
 
   return <ActivityPanel currentUser={session.user} initialData={data} />;

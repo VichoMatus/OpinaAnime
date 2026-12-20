@@ -44,3 +44,40 @@ describe("bloqueo de borrado por estado del anime", () => {
     }
   });
 });
+
+describe("validateDislikeReason", () => {
+  it("exige un mínimo de caracteres e indica cuántos lleva", async () => {
+    const { validateDislikeReason } = await import("@/lib/community");
+    expect(validateDislikeReason("No me gustó")).toMatch(/al menos 20 caracteres \(llevas 11\)/);
+    expect(validateDislikeReason("")).not.toBeNull();
+  });
+  it("no cuenta los espacios de los extremos", async () => {
+    const { DISLIKE_REASON_MIN, validateDislikeReason } = await import("@/lib/community");
+    expect(validateDislikeReason(`   ${"a".repeat(DISLIKE_REASON_MIN - 1)}   `)).not.toBeNull();
+    expect(validateDislikeReason(`  ${"a".repeat(DISLIKE_REASON_MIN)}  `)).toBeNull();
+  });
+  it("rechaza comentarios sobre el máximo", async () => {
+    const { COMMENT_MAX, validateDislikeReason } = await import("@/lib/community");
+    expect(validateDislikeReason("a".repeat(COMMENT_MAX))).toBeNull();
+    expect(validateDislikeReason("a".repeat(COMMENT_MAX + 1))).toMatch(/demasiado largo/);
+  });
+});
+
+describe("applyReaction (me gusta y No me gusta son excluyentes)", () => {
+  it("dar me gusta quita el No me gusta", async () => {
+    const { applyReaction } = await import("@/lib/community");
+    expect(applyReaction({ hasVoted: false, hasDisliked: true }, "toggleLike")).toEqual({ hasVoted: true, hasDisliked: false });
+  });
+  it("quitar el me gusta no cambia el No me gusta", async () => {
+    const { applyReaction } = await import("@/lib/community");
+    expect(applyReaction({ hasVoted: true, hasDisliked: false }, "toggleLike")).toEqual({ hasVoted: false, hasDisliked: false });
+  });
+  it("dar No me gusta quita el me gusta", async () => {
+    const { applyReaction } = await import("@/lib/community");
+    expect(applyReaction({ hasVoted: true, hasDisliked: false }, "dislike")).toEqual({ hasVoted: false, hasDisliked: true });
+  });
+  it("quitar el No me gusta deja el me gusta como estaba", async () => {
+    const { applyReaction } = await import("@/lib/community");
+    expect(applyReaction({ hasVoted: false, hasDisliked: true }, "removeDislike")).toEqual({ hasVoted: false, hasDisliked: false });
+  });
+});

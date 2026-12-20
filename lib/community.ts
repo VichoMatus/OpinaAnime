@@ -13,6 +13,46 @@ export const USER_NAME_MAX = 60;
 /** Largo máximo de un comentario o respuesta. */
 export const COMMENT_MAX = 2000;
 
+/** Largo mínimo del comentario obligatorio que justifica un "No me gusta". */
+export const DISLIKE_REASON_MIN = 20;
+
+/** Valida el motivo de un "No me gusta"; devuelve un mensaje de error o null. */
+export function validateDislikeReason(text: string): string | null {
+  const length = text.trim().length;
+  if (length < DISLIKE_REASON_MIN) {
+    return `Explica por qué no te gusta: el comentario debe tener al menos ${DISLIKE_REASON_MIN} caracteres (llevas ${length}).`;
+  }
+  if (length > COMMENT_MAX) {
+    return `Tu comentario es demasiado largo (máximo ${COMMENT_MAX} caracteres).`;
+  }
+  return null;
+}
+
+/** Reacción de un usuario a un anime: "me gusta" y "No me gusta" son excluyentes. */
+export interface Reaction {
+  hasVoted: boolean;
+  hasDisliked: boolean;
+}
+
+export type ReactionAction = "toggleLike" | "dislike" | "removeDislike";
+
+/**
+ * Estado resultante de aplicar una acción. Dar "me gusta" quita el "No me gusta"
+ * y viceversa; quitar el "No me gusta" no toca el "me gusta".
+ */
+export function applyReaction(current: Reaction, action: ReactionAction): Reaction {
+  switch (action) {
+    case "toggleLike":
+      return current.hasVoted
+        ? { hasVoted: false, hasDisliked: current.hasDisliked }
+        : { hasVoted: true, hasDisliked: false };
+    case "dislike":
+      return { hasVoted: false, hasDisliked: true };
+    case "removeDislike":
+      return { hasVoted: current.hasVoted, hasDisliked: false };
+  }
+}
+
 export const STATUSES = ["RECOMMENDED", "PENDING", "WATCHING", "COMPLETED", "DROPPED"] as const;
 export type AnimeStatus = (typeof STATUSES)[number];
 

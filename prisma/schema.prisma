@@ -41,6 +41,7 @@ model User {
   recommendations Recommendation[]
   comments        Comment[]
   votes           Vote[]
+  dislikes        Dislike[]
 }
 
 model Recommendation {
@@ -59,6 +60,7 @@ model Recommendation {
   author      User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
   comments    Comment[]
   votes       Vote[]
+  dislikes    Dislike[]
 
   @@index([status])
   @@index([tier])
@@ -76,6 +78,7 @@ model Comment {
   recommendation   Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
   parent           Comment?       @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies          Comment[]      @relation("CommentReplies")
+  dislike          Dislike?
 
   @@index([recommendationId, createdAt])
   @@index([parentId])
@@ -88,6 +91,22 @@ model Vote {
   recommendationId String
   user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   recommendation   Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, recommendationId])
+  @@index([recommendationId])
+}
+
+// "No me gusta": siempre va acompañado del comentario que lo justifica.
+// Si se borra el comentario, el dislike desaparece con él.
+model Dislike {
+  id               String         @id @default(cuid())
+  createdAt        DateTime       @default(now())
+  userId           String
+  recommendationId String
+  commentId        String         @unique
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recommendation   Recommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  comment          Comment        @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@unique([userId, recommendationId])
   @@index([recommendationId])
