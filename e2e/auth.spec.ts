@@ -1,22 +1,26 @@
 import { expect, test } from "@playwright/test";
 
-const password = "opina-auth-test-123";
-const uniqueEmail = () => `auth-${Date.now()}-${Math.random().toString(36).slice(2)}@opinaanime.test`;
+// El login público es solo con Google. Estos tests usan el acceso de prueba
+// (ENABLE_TEST_LOGIN=true, solo en desarrollo) con el usuario sembrado por `npm run db:seed:e2e`.
+const E2E_EMAIL = "e2e-friend@opinaanime.test";
+const E2E_PASSWORD = "e2e-password-123";
 
-test("registro crea sesión, logout y login permiten ver contraseña", async ({ page }) => {
-  const email = uniqueEmail();
-  const name = `Auth ${Date.now()}`;
+test("el registro con contraseña está cerrado y el login ofrece Google", async ({ page, request }) => {
+  await page.goto("/login");
+  await expect(
+    page.getByRole("button", { name: "Continuar con Google" }).or(page.getByText(/no está configurado/)),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /regístrate/i })).toHaveCount(0);
+
   await page.goto("/registro");
-  await page.getByLabel("Nombre").fill(name);
-  await page.getByLabel("Correo electrónico").fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await expect(page).toHaveURL("/", { timeout: 30_000 });
-  await expect(page.getByText(name)).toBeAttached();
-  await expect(page.getByRole("button", { name: /cerrar sesión/i })).toBeVisible();
-
-  await page.getByRole("button", { name: /cerrar sesión/i }).click();
   await expect(page).toHaveURL(/\/login$/);
+
+  const res = await request.post("/api/register", { data: { email: "x@test.com", password: "12345678" } });
+  expect(res.status()).toBe(404);
+});
+
+test("el acceso de prueba inicia y cierra sesión, y permite ver la contraseña", async ({ page }) => {
+  await page.goto("/login");
   await page.waitForLoadState("networkidle");
   const loginPassword = page.locator('input[name="password"]');
   await expect(loginPassword).toHaveAttribute("type", "password");
@@ -24,29 +28,15 @@ test("registro crea sesión, logout y login permiten ver contraseña", async ({ 
   await expect(loginPassword).toHaveAttribute("type", "text");
   await page.getByRole("button", { name: "Ocultar contraseña" }).click();
   await expect(loginPassword).toHaveAttribute("type", "password");
-  await page.getByLabel("Correo electrónico").fill(email);
-  await loginPassword.fill(password);
+
+  await page.getByLabel("Correo electrónico").fill(E2E_EMAIL);
+  await loginPassword.fill(E2E_PASSWORD);
   await loginPassword.press("Enter");
   await expect(page).toHaveURL("/", { timeout: 30_000 });
   await expect(page.getByRole("button", { name: /cerrar sesión/i })).toBeVisible();
-});
 
-test("registro duplicado muestra error y no crea sesión", async ({ page }) => {
-  const email = uniqueEmail();
-  await page.goto("/registro");
-  await page.getByLabel("Correo electrónico").fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await expect(page).toHaveURL("/");
   await page.getByRole("button", { name: /cerrar sesión/i }).click();
   await expect(page).toHaveURL(/\/login$/);
-
-  await page.goto("/registro");
-  await page.getByLabel("Correo electrónico").fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await expect(page).toHaveURL(/\/registro$/);
-  await expect(page.getByText("Ese correo ya está registrado.", { exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
 });

@@ -1,17 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const password = "opina-community-123";
-
+// Usuario normal (no admin) sembrado por `npm run db:seed:e2e`; entra con el acceso de prueba.
 async function registerAndLogin(page: Page) {
-  const email = `community-${Date.now()}-${Math.random().toString(36).slice(2)}@opinaanime.test`;
-  const name = `Fan ${Date.now()}`;
-  await page.goto("/registro");
-  await page.getByLabel("Nombre").fill(name);
-  await page.getByLabel("Correo electrónico").fill(email);
-  await page.locator('input[name="password"]').fill(password);
-  await page.getByRole("button", { name: "Crear cuenta" }).click();
+  await page.goto("/login");
+  await page.getByLabel("Correo electrónico").fill("e2e-friend@opinaanime.test");
+  await page.locator('input[name="password"]').fill("e2e-password-123");
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page).toHaveURL("/", { timeout: 30_000 });
-  return name;
+  return "Mika";
 }
 
 test("un usuario normal ve el título para recomendar y la categoría Recomendaciones por defecto", async ({ page }) => {
@@ -20,9 +16,9 @@ test("un usuario normal ve el título para recomendar y la categoría Recomendac
     page.getByRole("heading", { level: 1, name: "Recomiéndale algo a Vicente Matus y únete al debate" }),
   ).toBeVisible();
   await expect(page.getByText("Ordenadas por más me gusta")).toBeVisible();
-  // No quedan emojis decorativos en la home.
-  const text = await page.locator("body").innerText();
-  expect(text).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+  // No quedan emojis decorativos en el diseño (header y portada); el contenido de los usuarios puede tenerlos.
+  const chrome = (await page.locator("header").innerText()) + (await page.locator("main > section").first().innerText());
+  expect(chrome).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
 });
 
 test("la categoría Recientes muestra las recomendaciones de la más nueva a la más antigua", async ({ page }) => {

@@ -2,12 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { signIn } from "next-auth/react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import PasswordInput from "@/components/password-input";
 
 export default function LoginForm() {
   const router = useRouter();
-  const params = useSearchParams();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +40,6 @@ export default function LoginForm() {
 
   return (
     <form method="POST" onSubmit={submit} className="form-stack">
-      {params.get("registered") && <p role="status" className="form-notice">Cuenta creada, inicia sesión.</p>}
       <div className="form-field">
         <label className="form-label" htmlFor="login-email">Correo electrónico</label>
         <input required id="login-email" name="email" type="email" autoComplete="email" aria-invalid={Boolean(error)} aria-describedby={error ? "login-form-error" : undefined} placeholder="correo@ejemplo.com" className="field" />

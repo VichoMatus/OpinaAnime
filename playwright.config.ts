@@ -29,6 +29,7 @@ export default defineConfig({
     reuseExistingServer: true,
     timeout: 180_000,
     // NextAuth necesita que NEXTAUTH_URL coincida con el puerto real (las variables del proceso tienen prioridad sobre .env*).
-    env: { NEXTAUTH_URL: baseURL },
+    // ENABLE_TEST_LOGIN activa el acceso con correo/contraseña solo para estos tests (nunca en producción).
+    env: { NEXTAUTH_URL: baseURL, ENABLE_TEST_LOGIN: "true" },
   },
 });

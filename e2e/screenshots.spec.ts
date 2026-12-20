@@ -101,13 +101,6 @@ test.describe("capturas sin sesión", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await shot(page, "login-dark");
   });
-
-  test("registro", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/registro");
-    await expect(page.locator('input[name="email"]')).toBeVisible();
-    await shot(page, "registro");
-  });
 });
 
 test.describe("capturas con sesión", () => {

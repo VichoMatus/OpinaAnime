@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { googleEnabled, testLoginEnabled } from "@/auth";
+import AuthErrorNotice from "@/components/auth-error-notice";
+import GoogleButton, { AuthDivider } from "@/components/google-button";
 import { Suspense } from "react";
 import LoginForm from "@/components/login-form";
 
@@ -31,18 +34,29 @@ export default function LoginPage() {
           </div>
 
           <Suspense>
-            <LoginForm />
+            <AuthErrorNotice />
           </Suspense>
+
+          {googleEnabled ? (
+            <GoogleButton />
+          ) : (
+            <p role="alert" className="form-error">
+              El inicio de sesión con Google no está configurado (faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET).
+            </p>
+          )}
+
+          {testLoginEnabled && (
+            <>
+              <AuthDivider label="acceso de prueba (solo desarrollo)" />
+              <Suspense>
+                <LoginForm />
+              </Suspense>
+            </>
+          )}
 
           <div className="mt-6 border-t border-border pt-5 text-center">
             <p className="text-sm text-fg-muted">
-              ¿Aún no eres parte del club?{" "}
-              <Link
-                className="font-semibold text-primary hover:text-primary-hover underline underline-offset-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring rounded"
-                href="/registro"
-              >
-                Regístrate aquí
-              </Link>
+              ¿Primera vez? Entra con tu cuenta de Google y tu perfil se crea solo.
             </p>
           </div>
         </div>
