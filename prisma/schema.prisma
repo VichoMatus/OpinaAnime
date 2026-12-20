@@ -66,6 +66,7 @@ model Recommendation {
 model Comment {
   id               String         @id @default(cuid())
   body             String
+  gifUrl           String?
   createdAt        DateTime       @default(now())
   authorId         String
   recommendationId String

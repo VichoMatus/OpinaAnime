@@ -69,6 +69,7 @@ export default async function AnimePage(props: AnimePageProps) {
     comments: rec.comments.map((c) => ({
       id: c.id,
       body: c.body,
+      gifUrl: c.gifUrl,
       createdAt: c.createdAt,
       authorId: c.authorId,
       parentId: c.parentId,

@@ -1,6 +1,7 @@
 import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { COMMENT_MAX } from "@/lib/community";
+import { isAllowedGifUrl } from "@/lib/gifs";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
@@ -23,8 +24,14 @@ export async function POST(
   const text = String(body.body ?? "").trim();
   const rawParentId = typeof body.parentId === "string" && body.parentId ? body.parentId : null;
 
-  if (!text) {
-    return NextResponse.json({ error: "Escribe una opinión o comentario." }, { status: 400 });
+  const rawGif = body.gifUrl;
+  if (rawGif != null && rawGif !== "" && !isAllowedGifUrl(rawGif)) {
+    return NextResponse.json({ error: "Ese GIF no es válido." }, { status: 400 });
+  }
+  const gifUrl = isAllowedGifUrl(rawGif) ? rawGif : null;
+
+  if (!text && !gifUrl) {
+    return NextResponse.json({ error: "Escribe una opinión o elige un GIF." }, { status: 400 });
   }
   if (text.length > COMMENT_MAX) {
     return NextResponse.json(
@@ -65,6 +72,7 @@ export async function POST(
   const comment = await prisma.comment.create({
     data: {
       body: text,
+      gifUrl,
       authorId: session.user.id,
       recommendationId: id,
       parentId,

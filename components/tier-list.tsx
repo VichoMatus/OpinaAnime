@@ -411,7 +411,7 @@ export default function TierList({
                                   {item.title}
                                 </span>
                                 <span className="text-[10px] text-warning-border underline font-semibold">
-                                  Ver debate →
+                                  Ver debate
                                 </span>
                               </Link>
                             </div>
@@ -499,7 +499,7 @@ export default function TierList({
                               {item.title}
                             </span>
                             <span className="text-[10px] text-warning-border underline font-semibold">
-                              Ver debate →
+                              Ver debate
                             </span>
                           </Link>
                         </div>

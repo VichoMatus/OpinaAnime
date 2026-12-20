@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ArrowLeftIcon } from "@/components/icons";
+import Avatar from "@/components/avatar";
 
 export type HeaderRole = "ADMIN" | "USER";
 
@@ -60,7 +61,7 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-glass backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
         {/* Izquierda: Logo + Volver al foro opcional */}
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -80,7 +81,7 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
           >
             <span
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-fg font-extrabold text-base shadow-card transition-transform group-hover:scale-105"
+              className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white font-extrabold text-sm shadow-elevated transition-transform group-hover:rotate-[-6deg] group-hover:scale-105"
             >
               OA
             </span>
@@ -115,7 +116,8 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
             </button>
           )}
 
-          <div className="flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs sm:text-sm">
+          <div className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-3 text-xs sm:text-sm">
+            <Avatar label={user.name || user.email || "?"} size="sm" />
             <span className="max-w-[130px] sm:max-w-[200px] truncate font-medium text-fg">
               {user.name || user.email}
             </span>
@@ -129,7 +131,7 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
           <button
             type="button"
             onClick={handleSignOut}
-            className="btn btn-ghost min-h-9 px-3 py-1.5 text-xs sm:text-sm border border-border"
+            className="btn btn-ghost min-h-9 px-3 py-1.5 text-xs sm:text-sm"
           >
             Cerrar sesión
           </button>

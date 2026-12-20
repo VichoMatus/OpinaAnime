@@ -5,8 +5,11 @@ import { useRouter } from "next/navigation";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
-import { ExternalLinkIcon, TrashIcon, StarIcon, ThumbsUpIcon } from "@/components/icons";
+import { ExternalLinkIcon, TrashIcon, ThumbsUpIcon } from "@/components/icons";
 import { COMMENT_MAX, STATUS_LABELS, getStatusBadgeClass } from "@/lib/community";
+import Avatar from "@/components/avatar";
+import GifPicker from "@/components/gif-picker";
+import type { GifResult } from "@/lib/gifs";
 
 export type Role = "ADMIN" | "USER";
 
@@ -20,6 +23,7 @@ export interface UserSession {
 export interface CommentItem {
   id: string;
   body: string;
+  gifUrl?: string | null;
   createdAt: string | Date;
   authorId: string;
   parentId?: string | null;
@@ -61,6 +65,37 @@ interface AnimeThreadProps {
 
 const statusLabels: Record<string, string> = STATUS_LABELS;
 
+/** "hace 5 min", "ayer", o la fecha si es antigua. */
+function formatRelative(date: string | Date): string {
+  const then = new Date(date).getTime();
+  const diff = Math.round((Date.now() - then) / 1000);
+  if (diff < 60) return "ahora";
+  if (diff < 3600) return `hace ${Math.floor(diff / 60)} min`;
+  if (diff < 86400) return `hace ${Math.floor(diff / 3600)} h`;
+  if (diff < 172800) return "ayer";
+  if (diff < 604800) return `hace ${Math.floor(diff / 86400)} días`;
+  return new Date(date).toLocaleDateString("es-ES");
+}
+
+/** Vista previa del GIF elegido antes de enviarlo. */
+function GifAttachment({ gif, onRemove }: { gif: GifResult; onRemove: () => void }) {
+  return (
+    <div className="relative inline-block">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={gif.previewUrl} alt={gif.title} className="max-h-40 rounded-xl border border-border" />
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label="Quitar GIF"
+        title="Quitar GIF"
+        className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-fg text-bg text-xs font-bold shadow-card"
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
 export default function AnimeThread({
   recommendation: initialData,
   currentUser,
@@ -81,6 +116,8 @@ export default function AnimeThread({
   const [replyBody, setReplyBody] = useState("");
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [replyError, setReplyError] = useState("");
+  const [newCommentGif, setNewCommentGif] = useState<GifResult | null>(null);
+  const [replyGif, setReplyGif] = useState<GifResult | null>(null);
 
   const [adminTier, setAdminTier] = useState<string>(initialData.tier ?? "");
   const [adminStatus, setAdminStatus] = useState<string>(initialData.status);
@@ -233,7 +270,7 @@ export default function AnimeThread({
 
   async function handleAddComment(e: React.FormEvent) {
     e.preventDefault();
-    if (!newCommentBody.trim() || commentSubmitting) return;
+    if ((!newCommentBody.trim() && !newCommentGif) || commentSubmitting) return;
 
     setCommentSubmitting(true);
     setCommentError("");
@@ -241,13 +278,14 @@ export default function AnimeThread({
       const res = await fetch(`/api/recommendations/${item.id}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: newCommentBody }),
+        body: JSON.stringify({ body: newCommentBody, gifUrl: newCommentGif?.url ?? null }),
       });
 
       if (res.ok) {
         const newComment = await res.json();
         setComments((prev) => [...prev, newComment]);
         setNewCommentBody("");
+        setNewCommentGif(null);
       } else {
         const err = await res.json();
         setCommentError(err.error || "No pudimos publicar tu comentario.");
@@ -262,12 +300,13 @@ export default function AnimeThread({
   function openReply(commentId: string) {
     setReplyingTo(commentId);
     setReplyBody("");
+    setReplyGif(null);
     setReplyError("");
   }
 
   async function handleAddReply(e: React.FormEvent, parentId: string) {
     e.preventDefault();
-    if (!replyBody.trim() || replySubmitting) return;
+    if ((!replyBody.trim() && !replyGif) || replySubmitting) return;
 
     setReplySubmitting(true);
     setReplyError("");
@@ -275,7 +314,7 @@ export default function AnimeThread({
       const res = await fetch(`/api/recommendations/${item.id}/comments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ body: replyBody, parentId }),
+        body: JSON.stringify({ body: replyBody, parentId, gifUrl: replyGif?.url ?? null }),
       });
 
       if (res.ok) {
@@ -283,6 +322,7 @@ export default function AnimeThread({
         setComments((prev) => [...prev, newReply]);
         setReplyingTo(null);
         setReplyBody("");
+        setReplyGif(null);
       } else {
         const err = await res.json();
         setReplyError(err.error || "No pudimos publicar tu respuesta.");
@@ -327,67 +367,220 @@ export default function AnimeThread({
     repliesByParent.set(c.parentId, list);
   }
 
+  function submitOnEnter(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter envía, Shift+Enter hace salto de línea (como en Discord).
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      e.currentTarget.form?.requestSubmit();
+    }
+  }
+
   function renderComment(comment: CommentItem, isReply: boolean) {
     const isCommentAuthor = comment.authorId === currentUser.id;
     const canDelete = isAdmin || isCommentAuthor;
     const threadId = comment.parentId ?? comment.id;
+    const authorLabel = comment.author.name || comment.author.email;
 
     return (
-      <article
-        className={`rounded-2xl border border-border bg-surface shadow-card ${
-          isReply ? "p-3.5 sm:p-4" : "p-4 sm:p-5"
-        }`}
-      >
-        <div className="flex items-center justify-between text-xs sm:text-sm text-fg-muted mb-3 pb-2.5 border-b border-border">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold text-fg">
-              {comment.author.name || comment.author.email}
-            </span>
+      <article className="group/msg relative flex gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-surface-subtle/70 sm:px-4">
+        <Avatar label={authorLabel} size={isReply ? "sm" : "md"} className="mt-0.5" />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="font-bold text-fg">{authorLabel}</span>
             {comment.author.role === "ADMIN" && (
-              <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] font-bold text-primary border border-primary/25">
+              <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-white">
                 ADMIN
               </span>
             )}
-            <span aria-hidden="true">•</span>
-            <span>{new Date(comment.createdAt).toLocaleDateString("es-ES")}</span>
+            <time
+              dateTime={new Date(comment.createdAt).toISOString()}
+              title={new Date(comment.createdAt).toLocaleString("es-ES")}
+              className="text-xs text-fg-subtle"
+            >
+              {formatRelative(comment.createdAt)}
+            </time>
           </div>
 
-          {canDelete && (
+          {comment.body && (
+            <p className="mt-0.5 text-sm sm:text-[0.9375rem] leading-relaxed text-fg whitespace-pre-wrap break-words">
+              {comment.body}
+            </p>
+          )}
+
+          {comment.gifUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={comment.gifUrl}
+              alt="GIF"
+              loading="lazy"
+              className="mt-2 max-h-64 max-w-full rounded-xl border border-border"
+            />
+          )}
+
+          <div className="mt-1.5 flex items-center gap-1">
             <button
               type="button"
-              onClick={() => handleDeleteComment(comment.id)}
-              title="Eliminar comentario"
-              aria-label="Eliminar comentario"
-              className="p-1.5 rounded-lg text-fg-subtle hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={() => openReply(threadId)}
+              className="rounded-full px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <TrashIcon className="w-4 h-4" />
+              Responder
             </button>
-          )}
+          </div>
         </div>
 
-        <p className="text-fg text-sm sm:text-base leading-relaxed whitespace-pre-wrap">
-          {comment.body}
-        </p>
-
-        <div className="mt-3">
+        {canDelete && (
           <button
             type="button"
-            onClick={() => openReply(threadId)}
-            className="text-xs sm:text-sm font-semibold text-primary hover:text-primary-hover underline-offset-2 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-ring rounded"
+            onClick={() => handleDeleteComment(comment.id)}
+            title="Eliminar comentario"
+            aria-label="Eliminar comentario"
+            className="absolute right-2 top-2 rounded-full p-1.5 text-fg-subtle opacity-100 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring sm:opacity-0 sm:group-hover/msg:opacity-100"
           >
-            Responder
+            <TrashIcon className="w-4 h-4" />
           </button>
-        </div>
+        )}
       </article>
     );
   }
 
+  const tierBadge = (
+    <span
+      style={getTierBadgeStyle(item.tier)}
+      className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold border ${getTierBadgeClass(item.tier)}`}
+    >
+      {item.tier ? `Tier ${item.tier}` : "Sin tier"}
+    </span>
+  );
+
   return (
-    <div className="min-h-screen bg-bg text-fg flex flex-col">
+    <div className="min-h-screen text-fg flex flex-col">
       {/* Header compartido con botón Volver al foro */}
       <SiteHeader user={currentUser} showBackToForum />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+      {/* Hero con fondo difuminado de la portada */}
+      <section className="relative overflow-hidden border-b border-border">
+        <div aria-hidden="true" className="absolute inset-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.imageUrl} alt="" className="h-full w-full scale-125 object-cover opacity-60 blur-3xl" />
+          <div className="absolute inset-0 bg-gradient-to-b from-bg/40 via-bg/70 to-bg" />
+        </div>
+
+        <div className="relative mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6 sm:py-12 md:grid-cols-[240px_1fr] md:gap-10">
+          <div className="mx-auto w-full max-w-[220px] space-y-3 md:max-w-none">
+            <div className="aspect-[2/3] overflow-hidden rounded-2xl border border-border bg-surface-subtle shadow-modal">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.imageUrl} alt={item.title} className="h-full w-full object-cover" />
+            </div>
+
+            {item.mal_id && (
+              <a
+                href={`https://myanimelist.net/anime/${item.mal_id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-secondary w-full text-xs sm:text-sm"
+              >
+                <span>Ver en MyAnimeList</span>
+                <ExternalLinkIcon className="w-4 h-4" />
+              </a>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-col justify-end">
+            <div className="flex flex-wrap items-center gap-2">
+              {!isAdmin && (
+                <>
+                  {tierBadge}
+                  <span
+                    className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(item.status)}`}
+                  >
+                    {statusLabels[item.status] ?? item.status}
+                  </span>
+                </>
+              )}
+              {isAdmin && (
+                <>
+                  <select
+                    aria-label={`Cambiar Tier de ${item.title}`}
+                    value={item.tier ?? ""}
+                    onChange={(e) =>
+                      handleQuickUpdate({
+                        tier: (e.target.value as "S" | "A" | "B" | "C" | "D" | "E") || null,
+                      })
+                    }
+                    style={getTierBadgeStyle(item.tier)}
+                    className={`px-3 py-1.5 rounded-full font-bold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getTierBadgeClass(item.tier)}`}
+                    title="Cambiar Tier"
+                  >
+                    <option value="">Sin tier</option>
+                    <option value="S">Tier S</option>
+                    <option value="A">Tier A</option>
+                    <option value="B">Tier B</option>
+                    <option value="C">Tier C</option>
+                    <option value="D">Tier D</option>
+                    <option value="E">Tier E</option>
+                  </select>
+
+                  <select
+                    aria-label={`Cambiar estado de ${item.title}`}
+                    value={item.status}
+                    onChange={(e) => handleQuickUpdate({ status: e.target.value })}
+                    className={`px-3 py-1.5 rounded-full font-semibold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getStatusBadgeClass(item.status)}`}
+                    title="Cambiar estado"
+                  >
+                    <option value="RECOMMENDED">Recomendación</option>
+                    <option value="PENDING">Lo veré</option>
+                    <option value="WATCHING">Viendo</option>
+                    <option value="COMPLETED">Terminado</option>
+                    <option value="DROPPED">Descartado</option>
+                  </select>
+                </>
+              )}
+            </div>
+
+            <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-fg leading-[1.1]">
+              {item.title}
+            </h1>
+
+            <div className="mt-3 flex items-center gap-2.5 text-sm text-fg-muted">
+              <Avatar label={item.author.name || item.author.email} size="sm" />
+              <p>
+                Recomendado por{" "}
+                <span className="font-semibold text-fg">{item.author.name || item.author.email}</span>{" "}
+                el {new Date(item.createdAt).toLocaleDateString("es-ES")}
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleVote}
+                className={`btn ${item.hasVoted ? "btn-primary" : "btn-secondary"}`}
+                title={item.hasVoted ? "Quitar mi voto" : "Apoyar esta recomendación"}
+              >
+                <ThumbsUpIcon className="w-4 h-4" />
+                <span>
+                  {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
+                </span>
+              </button>
+
+              {canDeleteRecommendation && (
+                <button
+                  type="button"
+                  onClick={handleDeleteRecommendation}
+                  title="Eliminar recomendación"
+                  aria-label="Eliminar recomendación"
+                  className="btn btn-danger px-3"
+                >
+                  <TrashIcon className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         {notice === "already_exists" && (
           <div role="status" className="form-notice mb-6 flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -414,405 +607,261 @@ export default function AnimeThread({
           </div>
         )}
 
-        {/* Ficha Principal del Anime */}
-        <article className="rounded-2xl border border-border bg-surface overflow-hidden shadow-elevated">
-          <div className="p-5 sm:p-8 grid gap-6 sm:gap-8 md:grid-cols-[230px_1fr]">
-            {/* Portada y Link externo */}
-            <div className="space-y-3 max-w-[240px] mx-auto w-full md:max-w-none">
-              <div className="overflow-hidden rounded-xl border border-border bg-surface-subtle shadow-card aspect-[3/4]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.imageUrl}
-                  alt={item.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              {item.mal_id && (
-                <a
-                  href={`https://myanimelist.net/anime/${item.mal_id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-secondary w-full text-xs sm:text-sm"
-                >
-                  <span>Ver en MyAnimeList</span>
-                  <ExternalLinkIcon className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-
-            {/* Información y Fundamento */}
-            <div className="flex flex-col justify-between min-w-0">
-              <div>
-                {/* Cabecera del Anime */}
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3.5 border-b border-border pb-5">
-                  <div className="min-w-0 flex-1">
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-fg tracking-tight">
-                      {item.title}
-                    </h1>
-                    <p className="mt-1.5 text-xs sm:text-sm text-fg-muted">
-                      Recomendado por{" "}
-                      <span className="font-semibold text-fg">
-                        {item.author.name || item.author.email}
-                      </span>{" "}
-                      el {new Date(item.createdAt).toLocaleDateString("es-ES")}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {/* Botón de Voto / Me gusta */}
-                    <button
-                      type="button"
-                      onClick={handleToggleVote}
-                      className={`btn min-h-9 px-3.5 py-1.5 text-xs sm:text-sm ${
-                        item.hasVoted
-                          ? "btn-primary"
-                          : "btn-secondary"
-                      }`}
-                      title={item.hasVoted ? "Quitar mi voto" : "Apoyar esta recomendación"}
-                    >
-                      <ThumbsUpIcon className="w-4 h-4" filled={item.hasVoted} />
-                      <span>
-                        {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
-                      </span>
-                    </button>
-
-                    {/* Controles rápidos para Admin o Badges para usuarios */}
-                    {isAdmin ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <select
-                          aria-label={`Cambiar Tier de ${item.title}`}
-                          value={item.tier ?? ""}
-                          onChange={(e) =>
-                            handleQuickUpdate({
-                              tier: (e.target.value as "S" | "A" | "B" | "C" | "D" | "E") || null,
-                            })
-                          }
-                          style={getTierBadgeStyle(item.tier)}
-                          className={`px-2.5 py-1.5 rounded-lg font-bold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getTierBadgeClass(
-                            item.tier
-                          )}`}
-                          title="Cambiar Tier"
-                        >
-                          <option value="">Sin tier</option>
-                          <option value="S">Tier S</option>
-                          <option value="A">Tier A</option>
-                          <option value="B">Tier B</option>
-                          <option value="C">Tier C</option>
-                          <option value="D">Tier D</option>
-                          <option value="E">Tier E</option>
-                        </select>
-
-                        <select
-                          aria-label={`Cambiar estado de ${item.title}`}
-                          value={item.status}
-                          onChange={(e) =>
-                            handleQuickUpdate({
-                              status: e.target.value,
-                            })
-                          }
-                          className={`px-2.5 py-1.5 rounded-lg font-semibold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getStatusBadgeClass(
-                            item.status
-                          )}`}
-                          title="Cambiar estado"
-                        >
-                          <option value="RECOMMENDED">Recomendación</option>
-                          <option value="PENDING">Lo veré</option>
-                          <option value="WATCHING">Viendo</option>
-                          <option value="COMPLETED">Terminado</option>
-                          <option value="DROPPED">Descartado</option>
-                        </select>
-                      </div>
-                    ) : (
-                      <>
-                        <span
-                          style={getTierBadgeStyle(item.tier)}
-                          className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold border ${getTierBadgeClass(
-                            item.tier
-                          )}`}
-                        >
-                          {item.tier ? `Tier ${item.tier}` : "Sin tier"}
-                        </span>
-                        <span
-                          className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border ${getStatusBadgeClass(
-                            item.status
-                          )}`}
-                        >
-                          {statusLabels[item.status] ?? item.status}
-                        </span>
-                      </>
-                    )}
-
-                    {/* Botón para borrar recomendación */}
-                    {canDeleteRecommendation && (
-                      <button
-                        type="button"
-                        onClick={handleDeleteRecommendation}
-                        title="Eliminar recomendación"
-                        aria-label="Eliminar recomendación"
-                        className="btn btn-danger min-h-9 px-2.5 py-1.5 text-xs"
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Fundamento original del usuario */}
-                <div className="mt-6">
-                  <h2 className="text-xs uppercase tracking-wider text-fg-muted font-bold mb-2.5">
-                    ¿Por qué lo recomienda {item.author.name || "este miembro"}?
-                  </h2>
-                  <div className="rounded-xl bg-surface-subtle border border-border p-4 sm:p-5">
-                    <p className="text-fg text-base leading-relaxed whitespace-pre-wrap">
-                      {item.rationale}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          {/* Fundamento original */}
+          <article className={`card p-5 sm:p-6 ${item.adminReview ? "" : "md:col-span-2"}`}>
+            <h2 className="text-xs uppercase tracking-wider text-fg-muted font-bold">
+              ¿Por qué lo recomienda {item.author.name || "este miembro"}?
+            </h2>
+            <p className="mt-3 text-fg text-base leading-relaxed whitespace-pre-wrap">
+              {item.rationale}
+            </p>
+          </article>
 
           {/* Reseña final */}
           {item.adminReview && (
-            <div className="border-t border-border bg-warning-soft/50 p-5 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2">
-                  <StarIcon className="w-5 h-5 text-warning" />
-                  <h2 className="text-sm sm:text-base font-extrabold text-fg">
-                    Reseña final
-                  </h2>
+            <article className="relative overflow-hidden rounded-[1.25rem] p-px shadow-elevated bg-brand">
+              <div className="h-full rounded-[calc(1.25rem-1px)] bg-surface p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm sm:text-base font-extrabold text-fg">Reseña final</h2>
+                  </div>
+                  {item.tier && (
+                    <span
+                      style={getTierBadgeStyle(item.tier)}
+                      className={`text-xs px-3 py-1 rounded-full border font-bold ${getTierBadgeClass(item.tier)}`}
+                    >
+                      Reseña final: Tier {item.tier}
+                    </span>
+                  )}
                 </div>
-                {item.tier && (
-                  <span
-                    style={getTierBadgeStyle(item.tier)}
-                    className={`text-xs px-3 py-1 rounded-full border font-bold ${getTierBadgeClass(
-                      item.tier
-                    )}`}
-                  >
-                    Reseña final: Tier {item.tier}
-                  </span>
-                )}
+                <blockquote className="mt-3 text-fg text-base leading-relaxed italic">
+                  &quot;{item.adminReview}&quot;
+                </blockquote>
               </div>
-              <blockquote className="text-fg text-base leading-relaxed italic bg-surface p-4 sm:p-5 rounded-xl border border-warning-border shadow-card">
-                &quot;{item.adminReview}&quot;
-              </blockquote>
-            </div>
+            </article>
           )}
+        </div>
 
-          {/* Panel de Reseña final y Moderación */}
-          {isAdmin && (
-            <div className="border-t border-border bg-surface-subtle/60 p-5 sm:p-8">
-              <h2 className="text-base font-extrabold text-fg mb-4">
-                Editar reseña final y estado
-              </h2>
+        {/* Panel de Reseña final y Moderación */}
+        {isAdmin && (
+          <details className="card mt-5 group/admin">
+            <summary className="flex cursor-pointer list-none items-center justify-between p-5 sm:p-6 text-base font-extrabold text-fg">
+              Editar reseña final y estado
+              <span className="text-xs font-semibold text-fg-subtle group-open/admin:hidden">Mostrar</span>
+              <span className="hidden text-xs font-semibold text-fg-subtle group-open/admin:inline">Ocultar</span>
+            </summary>
 
-              <form onSubmit={handleAdminSave} className="form-stack">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="form-field">
-                    <label htmlFor={adminTierId} className="form-label">
-                      Asignar Tier
-                    </label>
-                    <select
-                      id={adminTierId}
-                      value={adminTier}
-                      onChange={(e) => setAdminTier(e.target.value)}
-                      className="field"
-                    >
-                      <option value="">Sin tier asignado</option>
-                      <option value="S">Tier S (Obra maestra)</option>
-                      <option value="A">Tier A (Excelente)</option>
-                      <option value="B">Tier B (Muy bueno / Recomendable)</option>
-                      <option value="C">Tier C (Entretenido / Cumple)</option>
-                      <option value="D">Tier D (Regular)</option>
-                      <option value="E">Tier E (Flojo)</option>
-                    </select>
-                  </div>
-
-                  <div className="form-field">
-                    <label htmlFor={adminStatusId} className="form-label">
-                      Estado de visualización
-                    </label>
-                    <select
-                      id={adminStatusId}
-                      value={adminStatus}
-                      onChange={(e) => setAdminStatus(e.target.value)}
-                      className="field"
-                    >
-                      <option value="RECOMMENDED">Recomendación</option>
-                      <option value="PENDING">Lo veré</option>
-                      <option value="WATCHING">Viendo actualmente</option>
-                      <option value="COMPLETED">Terminado</option>
-                      <option value="DROPPED">Descartado</option>
-                    </select>
-                  </div>
+            <form onSubmit={handleAdminSave} className="form-stack border-t border-border p-5 sm:p-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="form-field">
+                  <label htmlFor={adminTierId} className="form-label">
+                    Asignar Tier
+                  </label>
+                  <select
+                    id={adminTierId}
+                    value={adminTier}
+                    onChange={(e) => setAdminTier(e.target.value)}
+                    className="field"
+                  >
+                    <option value="">Sin tier asignado</option>
+                    <option value="S">Tier S (Obra maestra)</option>
+                    <option value="A">Tier A (Excelente)</option>
+                    <option value="B">Tier B (Muy bueno / Recomendable)</option>
+                    <option value="C">Tier C (Entretenido / Cumple)</option>
+                    <option value="D">Tier D (Regular)</option>
+                    <option value="E">Tier E (Flojo)</option>
+                  </select>
                 </div>
 
                 <div className="form-field">
-                  <label htmlFor={adminReviewId} className="form-label">
-                    Reseña final
+                  <label htmlFor={adminStatusId} className="form-label">
+                    Estado de visualización
                   </label>
-                  <textarea
-                    id={adminReviewId}
-                    rows={3}
-                    required={adminStatus === "COMPLETED"}
-                    value={adminReviewText}
-                    onChange={(e) => setAdminReviewText(e.target.value)}
-                    placeholder={
-                      adminStatus === "COMPLETED"
-                        ? "Escribe tu reseña final antes de marcar el anime como Terminado (obligatorio)..."
-                        : "Comparte tu reseña final y conclusión sobre la serie..."
-                    }
-                    className="field resize-none"
-                  />
-                </div>
-
-                {adminMessage && (
-                  <div
-                    role={adminMessage.type === "error" ? "alert" : "status"}
-                    className={adminMessage.type === "error" ? "form-error" : "form-notice"}
+                  <select
+                    id={adminStatusId}
+                    value={adminStatus}
+                    onChange={(e) => setAdminStatus(e.target.value)}
+                    className="field"
                   >
-                    <span>{adminMessage.text}</span>
-                  </div>
-                )}
-
-                <div>
-                  <button
-                    type="submit"
-                    disabled={adminSaving}
-                    className="btn btn-primary"
-                  >
-                    {adminSaving ? "Guardando reseña final..." : "Guardar reseña final"}
-                  </button>
+                    <option value="RECOMMENDED">Recomendación</option>
+                    <option value="PENDING">Lo veré</option>
+                    <option value="WATCHING">Viendo actualmente</option>
+                    <option value="COMPLETED">Terminado</option>
+                    <option value="DROPPED">Descartado</option>
+                  </select>
                 </div>
-              </form>
-            </div>
-          )}
-        </article>
+              </div>
 
-        {/* Sección de Opiniones de la comunidad */}
-        <section className="mt-10">
-          <div className="flex items-center justify-between border-b border-border pb-3 mb-6">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-fg tracking-tight">
-              Opiniones de la comunidad ({comments.length})
-            </h2>
-          </div>
-
-          {/* Formulario de nuevo comentario */}
-          <form onSubmit={handleAddComment} className="mb-8">
-            <div className="rounded-2xl border border-border bg-surface p-4 sm:p-6 shadow-card space-y-3">
               <div className="form-field">
-                <label htmlFor={commentTextareaId} className="form-label">
-                  Suma tu opinión a la conversación
+                <label htmlFor={adminReviewId} className="form-label">
+                  Reseña final
                 </label>
                 <textarea
-                  id={commentTextareaId}
-                  required
+                  id={adminReviewId}
                   rows={3}
-                  maxLength={COMMENT_MAX}
-                  value={newCommentBody}
-                  onChange={(e) => setNewCommentBody(e.target.value)}
-                  placeholder="Comparte qué te pareció este anime, tu escena favorita o por qué vale la pena verlo, sin spoilers."
+                  required={adminStatus === "COMPLETED"}
+                  value={adminReviewText}
+                  onChange={(e) => setAdminReviewText(e.target.value)}
+                  placeholder={
+                    adminStatus === "COMPLETED"
+                      ? "Escribe tu reseña final antes de marcar el anime como Terminado (obligatorio)..."
+                      : "Comparte tu reseña final y conclusión sobre la serie..."
+                  }
                   className="field resize-none"
                 />
               </div>
 
-              {commentError && (
-                <div role="alert" className="form-error">
-                  <span>{commentError}</span>
+              {adminMessage && (
+                <div
+                  role={adminMessage.type === "error" ? "alert" : "status"}
+                  className={adminMessage.type === "error" ? "form-error" : "form-notice"}
+                >
+                  <span>{adminMessage.text}</span>
                 </div>
               )}
 
-              <div className="flex justify-end">
+              <div>
+                <button type="submit" disabled={adminSaving} className="btn btn-primary">
+                  {adminSaving ? "Guardando reseña final..." : "Guardar reseña final"}
+                </button>
+              </div>
+            </form>
+          </details>
+        )}
+
+        {/* Debate estilo chat */}
+        <section className="card mt-8 overflow-visible">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
+            <h2 className="text-lg sm:text-xl font-extrabold text-fg tracking-tight">
+              Opiniones de la comunidad ({comments.length})
+            </h2>
+            <span className="hidden text-xs text-fg-subtle sm:inline">Enter envía · Shift+Enter salto de línea</span>
+          </div>
+
+          {/* Lista de mensajes */}
+          <div className="px-2 py-3 sm:px-3">
+            {comments.length === 0 ? (
+              <div className="p-8 sm:p-10 text-center">
+                <p className="text-base font-bold text-fg">
+                  Aún no hay opiniones, ¡sé el primero!
+                </p>
+                <p className="mt-1 text-sm text-fg-muted">
+                  Comparte qué te pareció este anime en el recuadro de abajo para abrir la conversación.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {topLevelComments.map((comment) => {
+                  const replies = repliesByParent.get(comment.id) ?? [];
+
+                  return (
+                    <div key={comment.id}>
+                      {renderComment(comment, false)}
+
+                      {(replies.length > 0 || replyingTo === comment.id) && (
+                        <div className="ml-8 space-y-1 border-l-2 border-border pl-2 sm:ml-12 sm:pl-3">
+                          {replies.map((reply) => (
+                            <div key={reply.id}>{renderComment(reply, true)}</div>
+                          ))}
+
+                          {replyingTo === comment.id && (
+                            <form
+                              onSubmit={(e) => handleAddReply(e, comment.id)}
+                              className="space-y-2 px-3 py-2"
+                            >
+                              <label htmlFor={`reply-${comment.id}`} className="text-xs font-semibold text-fg-muted">
+                                Responder a {comment.author.name || comment.author.email}
+                              </label>
+                              {replyGif && <GifAttachment gif={replyGif} onRemove={() => setReplyGif(null)} />}
+                              <div className="flex items-end gap-2 rounded-2xl border border-border-strong bg-surface p-1.5 focus-within:border-primary">
+                                <textarea
+                                  id={`reply-${comment.id}`}
+                                  autoFocus
+                                  rows={1}
+                                  maxLength={COMMENT_MAX}
+                                  value={replyBody}
+                                  onChange={(e) => setReplyBody(e.target.value)}
+                                  onKeyDown={submitOnEnter}
+                                  placeholder="Escribe tu respuesta..."
+                                  className="max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-fg placeholder:text-fg-subtle outline-none [field-sizing:content]"
+                                />
+                                <GifPicker onSelect={setReplyGif} />
+                              </div>
+
+                              {replyError && (
+                                <div role="alert" className="form-error">
+                                  <span>{replyError}</span>
+                                </div>
+                              )}
+
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setReplyingTo(null)}
+                                  className="btn btn-ghost min-h-9 text-sm"
+                                >
+                                  Cancelar
+                                </button>
+                                <button
+                                  type="submit"
+                                  disabled={replySubmitting || (!replyBody.trim() && !replyGif)}
+                                  className="btn btn-primary min-h-9 text-sm"
+                                >
+                                  {replySubmitting ? "Enviando..." : "Enviar respuesta"}
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Compositor al final, como en un chat */}
+          <form onSubmit={handleAddComment} className="border-t border-border p-3 sm:p-4">
+            <label htmlFor={commentTextareaId} className="sr-only">
+              Suma tu opinión a la conversación
+            </label>
+            {newCommentGif && (
+              <div className="mb-2 px-1">
+                <GifAttachment gif={newCommentGif} onRemove={() => setNewCommentGif(null)} />
+              </div>
+            )}
+            <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-border-strong bg-surface p-2 transition-colors focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ring)_25%,transparent)]">
+              <Avatar label={currentUser.name || currentUser.email || "?"} size="sm" className="mb-1 ml-1 hidden sm:inline-flex" />
+              <textarea
+                id={commentTextareaId}
+                rows={1}
+                maxLength={COMMENT_MAX}
+                value={newCommentBody}
+                onChange={(e) => setNewCommentBody(e.target.value)}
+                onKeyDown={submitOnEnter}
+                placeholder="Comparte qué te pareció este anime, sin spoilers..."
+                className="max-h-48 min-h-10 min-w-0 flex-1 basis-48 resize-none bg-transparent px-2 py-2 text-sm sm:text-base text-fg placeholder:text-fg-subtle outline-none [field-sizing:content]"
+              />
+              <div className="ml-auto flex items-center gap-2">
+                <GifPicker onSelect={setNewCommentGif} />
                 <button
                   type="submit"
-                  disabled={commentSubmitting || !newCommentBody.trim()}
-                  className="btn btn-primary"
+                  disabled={commentSubmitting || (!newCommentBody.trim() && !newCommentGif)}
+                  className="btn btn-primary min-h-9 px-4 text-sm"
                 >
                   {commentSubmitting ? "Publicando..." : "Publicar opinión"}
                 </button>
               </div>
             </div>
-          </form>
 
-          {/* Lista de comentarios */}
-          <div className="space-y-4">
-            {comments.length === 0 ? (
-              <div className="rounded-2xl border border-border bg-surface p-8 sm:p-10 text-center shadow-card">
-                <p className="text-base font-bold text-fg">
-                  Aún no hay opiniones, ¡sé el primero!
-                </p>
-                <p className="mt-1 text-sm text-fg-muted">
-                  Comparte qué te pareció este anime en el recuadro de arriba para abrir la conversación.
-                </p>
+            {commentError && (
+              <div role="alert" className="form-error mt-2">
+                <span>{commentError}</span>
               </div>
-            ) : (
-              topLevelComments.map((comment) => {
-                const replies = repliesByParent.get(comment.id) ?? [];
-
-                return (
-                  <div key={comment.id}>
-                    {renderComment(comment, false)}
-
-                    {(replies.length > 0 || replyingTo === comment.id) && (
-                      <div className="mt-3 ml-4 sm:ml-10 space-y-3 border-l-2 border-border pl-3 sm:pl-4">
-                        {replies.map((reply) => (
-                          <div key={reply.id}>{renderComment(reply, true)}</div>
-                        ))}
-
-                        {replyingTo === comment.id && (
-                          <form
-                            onSubmit={(e) => handleAddReply(e, comment.id)}
-                            className="rounded-2xl border border-border bg-surface p-4 shadow-card space-y-3"
-                          >
-                            <div className="form-field">
-                              <label htmlFor={`reply-${comment.id}`} className="form-label">
-                                Responder a {comment.author.name || comment.author.email}
-                              </label>
-                              <textarea
-                                id={`reply-${comment.id}`}
-                                required
-                                autoFocus
-                                rows={2}
-                                maxLength={COMMENT_MAX}
-                                value={replyBody}
-                                onChange={(e) => setReplyBody(e.target.value)}
-                                placeholder="Escribe tu respuesta..."
-                                className="field resize-none"
-                              />
-                            </div>
-
-                            {replyError && (
-                              <div role="alert" className="form-error">
-                                <span>{replyError}</span>
-                              </div>
-                            )}
-
-                            <div className="flex justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setReplyingTo(null)}
-                                className="btn btn-ghost text-sm"
-                              >
-                                Cancelar
-                              </button>
-                              <button
-                                type="submit"
-                                disabled={replySubmitting || !replyBody.trim()}
-                                className="btn btn-primary text-sm"
-                              >
-                                {replySubmitting ? "Enviando..." : "Enviar respuesta"}
-                              </button>
-                            </div>
-                          </form>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
             )}
-          </div>
+          </form>
         </section>
       </main>
 

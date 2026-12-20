@@ -5,9 +5,10 @@ import Link from "next/link";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 import AnimeSearch, { CatalogAnime } from "@/components/anime-search";
+import Avatar from "@/components/avatar";
 import TierList, { Tier } from "@/components/tier-list";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
-import { MessageSquareIcon, TrashIcon, StarIcon, ThumbsUpIcon, SearchIcon } from "@/components/icons";
+import { MessageSquareIcon, TrashIcon, ThumbsUpIcon, SearchIcon } from "@/components/icons";
 import {
   OWNER_NAME,
   RATIONALE_MAX,
@@ -347,77 +348,116 @@ export default function Dashboard({
   });
 
   const watchingItems = items.filter((item) => item.status === "WATCHING");
+  const featured = [...items]
+    .sort((a, b) => b.votesCount - a.votesCount || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 3);
+
+  const stats = [
+    { label: "Recomendaciones", value: items.filter((i) => i.status === RECOMMENDED_FILTER).length, color: "text-primary" },
+    { label: "Viendo ahora", value: watchingItems.length, color: "text-info" },
+    { label: "Terminados", value: items.filter((i) => i.status === "COMPLETED").length, color: "text-success" },
+  ];
+
+  const tabs: { id: typeof activeTab; label: string; count?: number }[] = [
+    { id: "foro", label: "Foro de Debate", count: items.length },
+    { id: "viendo", label: "Viendo Actualmente", count: watchingItems.length || undefined },
+    { id: "tierlist", label: "Mi Tier List" },
+  ];
 
   return (
-    <div className="min-h-screen bg-bg text-fg flex flex-col">
+    <div className="min-h-screen text-fg flex flex-col">
       {/* Header compartido */}
       <SiteHeader user={user} />
 
       {/* Contenido Principal */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
-        {/* Banner de bienvenida y resumen de comunidad */}
-        <section className="mb-8 rounded-2xl border border-border bg-surface p-5 sm:p-7 shadow-card">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-fg tracking-tight">
+        {/* Hero */}
+        <section className="card relative mb-8 overflow-hidden p-6 sm:p-10">
+          <div
+            aria-hidden="true"
+            className="bg-brand pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
+          />
+          <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-xs font-semibold text-fg-muted">
+                Comunidad privada · sin spoilers
+              </span>
+              <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold text-fg tracking-tight leading-[1.1]">
                 {isAdmin
                   ? "¿Qué anime vas a ver después?"
                   : `Recomiéndale algo a ${OWNER_NAME} y únete al debate`}
               </h1>
-              <p className="mt-1 text-sm sm:text-base text-fg-muted max-w-2xl">
+              <p className="mt-3 text-sm sm:text-lg text-fg-muted max-w-xl">
                 {isAdmin
                   ? "Revisa lo que te recomienda la comunidad, ordenado por los que tienen más me gusta."
                   : "Busca un anime, cuéntale por qué vale la pena verlo y dale me gusta a las recomendaciones que más te convenzan."}
               </p>
+
+              <dl className="mt-6 flex flex-wrap gap-3">
+                {stats.map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl border border-border bg-surface/70 px-4 py-2.5"
+                  >
+                    <dt className="text-xs font-medium text-fg-muted">{stat.label}</dt>
+                    <dd className={`font-display text-2xl font-extrabold ${stat.color}`}>{stat.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
-              <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-center">
-                <span className="block font-display text-lg font-extrabold text-fg">
-                  {items.filter((i) => i.status === RECOMMENDED_FILTER).length}
-                </span>
-                <span className="text-xs font-medium text-fg-muted">Recomendaciones</span>
+            {/* Pósters destacados en abanico */}
+            {featured.length > 0 && (
+              <div className="relative hidden h-64 w-80 shrink-0 md:block" aria-hidden="true">
+                {featured.map((item, index) => {
+                  const transforms = [
+                    "left-24 top-0 z-30 rotate-0",
+                    "left-4 top-6 z-20 -rotate-[10deg]",
+                    "left-44 top-6 z-10 rotate-[10deg]",
+                  ];
+                  return (
+                    <Link
+                      key={item.id}
+                      href={`/anime/${item.id}`}
+                      tabIndex={-1}
+                      className={`absolute h-56 w-36 overflow-hidden rounded-2xl border-2 border-surface shadow-modal transition-transform duration-300 hover:-translate-y-2 ${transforms[index]}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
+                    </Link>
+                  );
+                })}
               </div>
-              <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-center">
-                <span className="block font-display text-lg font-extrabold text-info">
-                  {watchingItems.length}
-                </span>
-                <span className="text-xs font-medium text-fg-muted">Viendo ahora</span>
-              </div>
-              <div className="rounded-xl border border-border bg-surface-subtle px-3.5 py-2 text-center">
-                <span className="block font-display text-lg font-extrabold text-success">
-                  {items.filter((i) => i.status === "COMPLETED").length}
-                </span>
-                <span className="text-xs font-medium text-fg-muted">Terminados</span>
-              </div>
-            </div>
+            )}
           </div>
         </section>
 
-        {/* Layout de 2 columnas en desktop: Feed principal + Panel de recomendar */}
+        {/* Layout de 2 columnas en desktop: Panel de recomendar + Feed principal */}
         <div className="grid gap-8 lg:grid-cols-[340px_1fr] items-start">
           {/* Columna Lateral: Recomendar un anime */}
-          <aside className="lg:sticky lg:top-20">
-            <div className="rounded-2xl border border-border bg-surface p-5 sm:p-6 shadow-elevated">
-              <div className="mb-4">
-                <h2 className="text-lg font-extrabold text-fg tracking-tight">
-                  {isAdmin ? "Agregar un anime" : `Recomiéndale un anime a ${OWNER_NAME}`}
-                </h2>
-                <p className="mt-1 text-sm text-fg-muted leading-relaxed">
-                  Busca cualquier serie en el catálogo. Revisaremos que no esté repetida antes de publicarla.
-                </p>
+          <aside className="lg:sticky lg:top-24">
+            <div className="card p-5 sm:p-6 shadow-elevated">
+              <div className="mb-4 flex items-start gap-3">
+                <div>
+                  <h2 className="text-lg font-extrabold text-fg tracking-tight leading-snug">
+                    {isAdmin ? "Agregar un anime" : `Recomiéndale un anime a ${OWNER_NAME}`}
+                  </h2>
+                  <p className="mt-1 text-sm text-fg-muted leading-relaxed">
+                    Busca cualquier serie en el catálogo. Revisaremos que no esté repetida antes de publicarla.
+                  </p>
+                </div>
               </div>
 
               {!selectedAnime ? (
                 <AnimeSearch onSelectAnime={handleSelectAnime} />
               ) : (
                 <form onSubmit={handleCreateRecommendation} className="form-stack">
-                  <div className="rounded-xl border border-border-strong bg-surface-subtle p-3.5 flex gap-3.5 items-center">
+                  <div className="rounded-2xl border border-border bg-surface-subtle p-3 flex gap-3.5 items-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={selectedAnime.imageUrl}
                       alt={selectedAnime.title}
-                      className="w-16 h-22 object-cover rounded-lg bg-surface border border-border shrink-0 shadow-card"
+                      className="w-16 h-22 object-cover rounded-xl bg-surface shrink-0 shadow-card"
                     />
                     <div className="min-w-0 flex-1">
                       <h3 className="text-sm font-bold text-fg truncate">
@@ -452,6 +492,12 @@ export default function Dashboard({
                       placeholder="Cuéntanos qué lo hace especial, su ambiente o por qué engancha, sin spoilers."
                       className="field resize-none"
                     />
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true">
+                      <div
+                        className="bg-brand h-full rounded-full transition-all"
+                        style={{ width: `${Math.min(100, (rationale.trim().length / RATIONALE_MIN) * 100)}%` }}
+                      />
+                    </div>
                     <p
                       id={`${rationaleId}-count`}
                       className={`text-xs ${
@@ -484,77 +530,33 @@ export default function Dashboard({
 
           {/* Columna Derecha: Pestañas y Listado */}
           <section className="min-w-0">
-            {/* Barra de Pestañas (Foro / Viendo / Tier List) */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
-              <div
-                role="tablist"
-                aria-label="Secciones de la comunidad"
-                className="flex flex-wrap items-center gap-2"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "foro"}
-                  onClick={() => setActiveTab("foro")}
-                  className={`btn min-h-10 px-4 py-2 text-sm ${
-                    activeTab === "foro"
-                      ? "btn-primary"
-                      : "btn-secondary"
-                  }`}
-                >
-                  <span>Foro de Debate</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                      activeTab === "foro"
-                        ? "bg-primary-fg/20 text-primary-fg"
-                        : "bg-surface-subtle text-fg-muted"
-                    }`}
+            {/* Pestañas segmentadas */}
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+              <div role="tablist" aria-label="Secciones de la comunidad" className="segmented">
+                {tabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className="segmented-item"
                   >
-                    {items.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "viendo"}
-                  onClick={() => setActiveTab("viendo")}
-                  className={`btn min-h-10 px-4 py-2 text-sm ${
-                    activeTab === "viendo"
-                      ? "btn-primary"
-                      : "btn-secondary"
-                  }`}
-                >
-                  <span>Viendo Actualmente</span>
-                  {watchingItems.length > 0 && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                        activeTab === "viendo"
-                          ? "bg-primary-fg/20 text-primary-fg"
-                          : "bg-info-soft text-info border border-info-border"
-                      }`}
-                    >
-                      {watchingItems.length}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "tierlist"}
-                  onClick={() => setActiveTab("tierlist")}
-                  className={`btn min-h-10 px-4 py-2 text-sm ${
-                    activeTab === "tierlist"
-                      ? "btn-primary"
-                      : "btn-secondary"
-                  }`}
-                >
-                  <span>Mi Tier List</span>
-                </button>
+                    <span>{tab.label}</span>
+                    {tab.count !== undefined && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          activeTab === tab.id ? "bg-brand text-white" : "bg-surface text-fg-subtle"
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
               </div>
 
-              <span className="text-xs font-semibold text-fg-muted bg-surface-subtle border border-border px-3 py-1.5 rounded-full">
+              <span className="text-xs font-semibold text-fg-muted">
                 {activeTab === "foro" &&
                   `${processedItems.length} ${processedItems.length === 1 ? "anime mostrado" : "animes mostrados"}`}
                 {activeTab === "viendo" &&
@@ -587,8 +589,7 @@ export default function Dashboard({
             {activeTab === "foro" && (
               <div>
                 {/* Controles de Búsqueda, Orden y Filtros */}
-                <div className="mb-6 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-card space-y-4">
-                  {/* Fila 1: Búsqueda por texto y Selector de Orden */}
+                <div className="mb-6 space-y-4">
                   <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
                     <div className="relative flex-1">
                       <input
@@ -597,7 +598,7 @@ export default function Dashboard({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Buscar por título o quién lo recomendó..."
                         aria-label="Buscar anime en el debate"
-                        className="field pl-10 pr-9 py-2 text-sm"
+                        className="field rounded-full pl-10 pr-9 py-2.5 text-sm"
                       />
                       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-subtle">
                         <SearchIcon className="h-4 w-4" />
@@ -606,7 +607,7 @@ export default function Dashboard({
                         <button
                           type="button"
                           onClick={() => setSearchQuery("")}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-xs font-semibold text-fg-muted hover:text-fg hover:bg-surface-subtle"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full px-2 py-0.5 text-xs font-semibold text-fg-muted hover:text-fg hover:bg-surface-subtle"
                           title="Limpiar búsqueda"
                           aria-label="Limpiar búsqueda"
                         >
@@ -622,35 +623,32 @@ export default function Dashboard({
                           : "Ordenadas por más me gusta"}
                       </p>
                     ) : (
-                    <div className="flex items-center gap-2 min-w-0 sm:shrink-0">
-                      <label
-                        htmlFor={sortSelectId}
-                        className="text-xs sm:text-sm font-semibold text-fg-muted whitespace-nowrap"
-                      >
-                        Ordenar por:
-                      </label>
-                      <select
-                        id={sortSelectId}
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                        className="select w-full min-w-0 flex-1 sm:w-auto sm:flex-initial"
-                      >
-                        <option value="votados">Más votados / apoyados</option>
-                        <option value="recientes">Más recientes</option>
-                        <option value="vistos">Terminados primero</option>
-                        <option value="viendo">Viendo actualmente primero</option>
-                        <option value="comentados">Más comentados</option>
-                        <option value="tier">Mejor Tier (S → E)</option>
-                      </select>
-                    </div>
+                      <div className="flex items-center gap-2 min-w-0 sm:shrink-0">
+                        <label
+                          htmlFor={sortSelectId}
+                          className="text-xs sm:text-sm font-semibold text-fg-muted whitespace-nowrap"
+                        >
+                          Ordenar por:
+                        </label>
+                        <select
+                          id={sortSelectId}
+                          value={sortBy}
+                          onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                          className="select rounded-full w-full min-w-0 flex-1 sm:w-auto sm:flex-initial"
+                        >
+                          <option value="votados">Más votados / apoyados</option>
+                          <option value="recientes">Más recientes</option>
+                          <option value="vistos">Terminados primero</option>
+                          <option value="viendo">Viendo actualmente primero</option>
+                          <option value="comentados">Más comentados</option>
+                          <option value="tier">Mejor Tier (S → E)</option>
+                        </select>
+                      </div>
                     )}
                   </div>
 
-                  {/* Fila 2: Chips de Estado */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border">
-                    <span className="text-xs font-semibold text-fg-muted mr-1">
-                      Categoría:
-                    </span>
+                  {/* Chips de categoría */}
+                  <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Categoría">
                     {filterTabs.map((tab) => {
                       const count =
                         tab.value === "ALL"
@@ -664,19 +662,14 @@ export default function Dashboard({
                         <button
                           key={tab.value}
                           type="button"
+                          aria-pressed={isSelected}
                           onClick={() => setStatusFilter(tab.value)}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors border cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                            isSelected
-                              ? "bg-primary border-primary text-primary-fg shadow-card"
-                              : "bg-surface-subtle border-border text-fg-muted hover:text-fg hover:border-border-strong"
-                          }`}
+                          className="chip shrink-0"
                         >
                           <span>{tab.label}</span>
                           <span
-                            className={`rounded-full px-1.5 py-0.2 text-[11px] font-mono ${
-                              isSelected
-                                ? "bg-primary-fg/25 text-primary-fg"
-                                : "bg-surface text-fg-subtle"
+                            className={`rounded-full px-1.5 text-[11px] ${
+                              isSelected ? "bg-white/25 text-white" : "bg-surface-subtle text-fg-subtle"
                             }`}
                           >
                             {count}
@@ -687,228 +680,210 @@ export default function Dashboard({
                   </div>
                 </div>
 
-                {/* Lista de Tarjetas de Anime */}
-                <div className="space-y-4">
-                  {processedItems.length === 0 ? (
-                    <div className="rounded-2xl border border-border bg-surface p-10 text-center shadow-card">
-                      <p className="text-base font-bold text-fg">
-                        {searchQuery
-                          ? `No encontramos ningún anime que coincida con "${searchQuery}".`
-                          : isRecommendedView
-                            ? "Aún no hay recomendaciones nuevas."
-                            : "Aún no hay animes en esta categoría."}
-                      </p>
-                      <p className="mt-1.5 text-sm text-fg-muted">
-                        {searchQuery
-                          ? "Prueba buscando con otras palabras o limpia el filtro para ver todas las recomendaciones."
-                          : isRecommendedView && !isAdmin
-                            ? `¡Sé el primero en recomendarle algo a ${OWNER_NAME} con el buscador!`
-                            : "Cuando haya animes aquí, los verás en esta lista."}
-                      </p>
-                      {(searchQuery || statusFilter !== "ALL") && items.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSearchQuery("");
-                            setStatusFilter("ALL");
-                          }}
-                          className="btn btn-secondary mt-4 text-xs"
-                        >
-                          Ver todos los animes
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    processedItems.map((item) => {
+                {/* Grilla de pósters */}
+                {processedItems.length === 0 ? (
+                  <div className="card p-10 text-center">
+                    <p className="text-base font-bold text-fg">
+                      {searchQuery
+                        ? `No encontramos ningún anime que coincida con "${searchQuery}".`
+                        : isRecommendedView
+                          ? "Aún no hay recomendaciones nuevas."
+                          : "Aún no hay animes en esta categoría."}
+                    </p>
+                    <p className="mt-1.5 text-sm text-fg-muted">
+                      {searchQuery
+                        ? "Prueba buscando con otras palabras o limpia el filtro para ver todas las recomendaciones."
+                        : isRecommendedView && !isAdmin
+                          ? `¡Sé el primero en recomendarle algo a ${OWNER_NAME} con el buscador!`
+                          : "Cuando haya animes aquí, los verás en esta lista."}
+                    </p>
+                    {(searchQuery || statusFilter !== "ALL") && items.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setStatusFilter("ALL");
+                        }}
+                        className="btn btn-secondary mt-4 text-xs"
+                      >
+                        Ver todos los animes
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                    {processedItems.map((item) => {
                       const isAuthor = item.authorId === user.id;
                       const canDelete = isAdmin || (isAuthor && item.commentsCount === 0);
+                      const authorLabel = item.author.name || item.author.email;
 
                       return (
                         <article
                           key={item.id}
-                          className="group rounded-2xl border border-border bg-surface p-4 sm:p-6 shadow-card hover:shadow-elevated hover:border-border-strong transition-all"
+                          className="card card-hover group flex flex-col overflow-hidden"
                         >
-                          <div className="grid grid-cols-[100px_1fr] gap-3.5 sm:gap-5 sm:grid-cols-[148px_1fr]">
-                            {/* Portada Protagonista */}
-                            <Link
-                              href={`/anime/${item.id}`}
-                              className="relative overflow-hidden rounded-xl bg-surface-subtle h-36 sm:h-52 border border-border block shadow-card shrink-0 focus-visible:outline-2 focus-visible:outline-ring"
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={item.imageUrl}
-                                alt={item.title}
-                                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                              />
-                            </Link>
+                          {/* Póster con overlay */}
+                          <Link
+                            href={`/anime/${item.id}`}
+                            className="relative block aspect-[4/5] overflow-hidden bg-surface-subtle focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={item.imageUrl}
+                              alt={item.title}
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="absolute inset-0 bg-gradient-to-t from-overlay-strong via-overlay/30 to-transparent"
+                            />
 
-                            {/* Contenido de la Tarjeta */}
-                            <div className="flex flex-col justify-between min-w-0">
-                              <div>
-                                {/* Encabezado: Título, Autor y Badges */}
-                                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
-                                  <div className="min-w-0 flex-1">
-                                    <Link
-                                      href={`/anime/${item.id}`}
-                                      className="font-display text-lg sm:text-xl font-extrabold text-fg hover:text-primary transition-colors line-clamp-2 focus-visible:outline-2 focus-visible:outline-ring rounded"
-                                    >
-                                      {item.title}
-                                    </Link>
-                                    <p className="text-xs sm:text-sm text-fg-muted mt-1">
-                                      Recomendado por{" "}
-                                      <span className="font-semibold text-fg">
-                                        {item.author.name || item.author.email}
-                                      </span>
-                                      {item.author.id && (
-                                        <>
-                                          {" "}•{" "}
-                                          <span>
-                                            {new Date(item.createdAt).toLocaleDateString("es-ES")}
-                                          </span>
-                                        </>
-                                      )}
-                                    </p>
-                                  </div>
+                            <div className="absolute left-3 right-3 top-3 flex items-start justify-between gap-2">
+                              {item.tier ? (
+                                <span
+                                  style={getTierBadgeStyle(item.tier)}
+                                  className={`flex h-9 w-9 items-center justify-center rounded-xl border text-base font-extrabold shadow-elevated ${getTierBadgeClass(item.tier)}`}
+                                  title={`Tier ${item.tier}`}
+                                >
+                                  {item.tier}
+                                </span>
+                              ) : (
+                                <span />
+                              )}
+                              {item.adminReview && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-overlay-strong px-2.5 py-1 text-[11px] font-semibold text-tier-fg backdrop-blur-md">
+                                  Reseña final
+                                </span>
+                              )}
+                            </div>
 
-                                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                    {isAdmin ? (
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <select
-                                          aria-label={`Asignar Tier a ${item.title}`}
-                                          value={item.tier ?? ""}
-                                          onChange={(e) =>
-                                            handleQuickUpdate(item.id, {
-                                              tier: (e.target.value as Tier) || null,
-                                            })
-                                          }
-                                          style={getTierBadgeStyle(item.tier)}
-                                          className={`px-2.5 py-1 rounded-lg font-bold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getTierBadgeClass(
-                                            item.tier
-                                          )}`}
-                                          title="Asignar Tier"
-                                        >
-                                          <option value="">Sin tier</option>
-                                          <option value="S">Tier S</option>
-                                          <option value="A">Tier A</option>
-                                          <option value="B">Tier B</option>
-                                          <option value="C">Tier C</option>
-                                          <option value="D">Tier D</option>
-                                          <option value="E">Tier E</option>
-                                        </select>
+                            <div className="absolute inset-x-0 bottom-0 p-4">
+                              <span className="inline-flex rounded-full bg-overlay px-2.5 py-0.5 text-[11px] font-semibold text-tier-fg backdrop-blur-md">
+                                {statusLabels[item.status] ?? item.status}
+                              </span>
+                              <h3 className="mt-2 font-display text-xl font-extrabold leading-tight text-tier-fg line-clamp-2 drop-shadow">
+                                {item.title}
+                              </h3>
+                            </div>
+                          </Link>
 
-                                        <select
-                                          aria-label={`Cambiar estado de ${item.title}`}
-                                          value={item.status}
-                                          onChange={(e) =>
-                                            handleQuickUpdate(item.id, {
-                                              status: e.target.value,
-                                            })
-                                          }
-                                          className={`px-2.5 py-1 rounded-lg font-semibold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getStatusBadgeClass(
-                                            item.status
-                                          )}`}
-                                          title="Cambiar estado"
-                                        >
-                                          <option value="RECOMMENDED">Recomendación</option>
-                                          <option value="PENDING">Lo veré</option>
-                                          <option value="WATCHING">Viendo</option>
-                                          <option value="COMPLETED">Terminado</option>
-                                          <option value="DROPPED">Descartado</option>
-                                        </select>
-                                      </div>
-                                    ) : (
-                                      <>
-                                        <span
-                                          style={getTierBadgeStyle(item.tier)}
-                                          className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold border ${getTierBadgeClass(
-                                            item.tier
-                                          )}`}
-                                        >
-                                          {item.tier ? `Tier ${item.tier}` : "Sin tier"}
-                                        </span>
-                                        <span
-                                          className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${getStatusBadgeClass(
-                                            item.status
-                                          )}`}
-                                        >
-                                          {statusLabels[item.status] ?? item.status}
-                                        </span>
-                                      </>
-                                    )}
+                          {/* Cuerpo */}
+                          <div className="flex flex-1 flex-col p-4">
+                            <div className="flex items-center gap-2 text-xs text-fg-muted">
+                              <Avatar label={authorLabel} size="sm" />
+                              <span className="min-w-0 truncate">
+                                <span className="font-semibold text-fg">{authorLabel}</span>
+                                {item.author.id && (
+                                  <> · {new Date(item.createdAt).toLocaleDateString("es-ES")}</>
+                                )}
+                              </span>
+                            </div>
 
-                                    {item.adminReview && (
-                                      <span className="inline-flex items-center gap-1 rounded-lg bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning border border-warning-border">
-                                        <StarIcon className="w-3.5 h-3.5" />
-                                        <span>Reseña final</span>
-                                      </span>
-                                    )}
+                            <p className="mt-3 text-sm leading-relaxed text-fg-muted line-clamp-3">
+                              {item.rationale}
+                            </p>
 
-                                    {canDelete && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteRecommendation(item.id)}
-                                        title="Eliminar recomendación"
-                                        aria-label={`Eliminar recomendación de ${item.title}`}
-                                        className="p-1.5 rounded-lg text-fg-subtle hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
-                                      >
-                                        <TrashIcon className="w-4 h-4" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
+                            {isAdmin && (
+                              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                                <select
+                                  aria-label={`Asignar Tier a ${item.title}`}
+                                  value={item.tier ?? ""}
+                                  onChange={(e) =>
+                                    handleQuickUpdate(item.id, {
+                                      tier: (e.target.value as Tier) || null,
+                                    })
+                                  }
+                                  style={getTierBadgeStyle(item.tier)}
+                                  className={`px-2.5 py-1 rounded-full font-bold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getTierBadgeClass(
+                                    item.tier
+                                  )}`}
+                                  title="Asignar Tier"
+                                >
+                                  <option value="">Sin tier</option>
+                                  <option value="S">Tier S</option>
+                                  <option value="A">Tier A</option>
+                                  <option value="B">Tier B</option>
+                                  <option value="C">Tier C</option>
+                                  <option value="D">Tier D</option>
+                                  <option value="E">Tier E</option>
+                                </select>
 
-                                {/* Fundamento / Reseña del autor */}
-                                <p className="mt-3.5 text-fg text-sm sm:text-base leading-relaxed line-clamp-3">
-                                  {item.rationale}
-                                </p>
+                                <select
+                                  aria-label={`Cambiar estado de ${item.title}`}
+                                  value={item.status}
+                                  onChange={(e) =>
+                                    handleQuickUpdate(item.id, {
+                                      status: e.target.value,
+                                    })
+                                  }
+                                  className={`px-2.5 py-1 rounded-full font-semibold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getStatusBadgeClass(
+                                    item.status
+                                  )}`}
+                                  title="Cambiar estado"
+                                >
+                                  <option value="RECOMMENDED">Recomendación</option>
+                                  <option value="PENDING">Lo veré</option>
+                                  <option value="WATCHING">Viendo</option>
+                                  <option value="COMPLETED">Terminado</option>
+                                  <option value="DROPPED">Descartado</option>
+                                </select>
                               </div>
+                            )}
 
-                              {/* Pie de la tarjeta: Votos, Comentarios y CTA al debate */}
-                              <div className="mt-5 pt-3.5 border-t border-border flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
-                                <div className="flex items-center gap-3 sm:gap-5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleVote(item.id)}
-                                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${
-                                      item.hasVoted
-                                        ? "bg-primary-soft text-primary border border-primary/30"
-                                        : "text-fg-muted hover:text-fg hover:bg-surface-subtle"
-                                    }`}
-                                    title={item.hasVoted ? "Quitar mi voto" : "Apoyar esta recomendación"}
-                                  >
-                                    <ThumbsUpIcon className="w-4 h-4" filled={item.hasVoted} />
-                                    <span>
-                                      {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
-                                    </span>
-                                  </button>
-
-                                  <Link
-                                    href={`/anime/${item.id}`}
-                                    className="inline-flex items-center gap-1.5 text-fg-muted hover:text-fg font-medium transition-colors rounded-lg px-2 py-1 focus-visible:outline-2 focus-visible:outline-ring"
-                                  >
-                                    <MessageSquareIcon className="w-4 h-4 text-primary" />
-                                    <span>
-                                      {item.commentsCount}{" "}
-                                      {item.commentsCount === 1 ? "comentario" : "comentarios"}
-                                    </span>
-                                  </Link>
-                                </div>
+                            {/* Pie: votos, comentarios, debate */}
+                            <div className="mt-auto flex items-center justify-between gap-2 pt-4 text-xs sm:text-sm">
+                              <div className="flex min-w-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleVote(item.id)}
+                                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${
+                                    item.hasVoted
+                                      ? "bg-brand text-white shadow-card"
+                                      : "bg-surface-subtle text-fg-muted hover:text-fg"
+                                  }`}
+                                  title={item.hasVoted ? "Quitar mi voto" : "Apoyar esta recomendación"}
+                                >
+                                  <ThumbsUpIcon className="w-4 h-4" />
+                                  <span>
+                                    {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
+                                  </span>
+                                </button>
 
                                 <Link
                                   href={`/anime/${item.id}`}
-                                  className="text-primary hover:text-primary-hover font-bold inline-flex items-center gap-1 transition-colors rounded-lg px-2 py-1 focus-visible:outline-2 focus-visible:outline-ring"
+                                  className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 font-medium text-fg-muted hover:text-fg hover:bg-surface-subtle transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+                                  title={`${item.commentsCount} ${item.commentsCount === 1 ? "comentario" : "comentarios"}`}
                                 >
-                                  <span>Entrar al debate</span>
-                                  <span aria-hidden="true">→</span>
+                                  <MessageSquareIcon className="w-4 h-4" />
+                                  <span>{item.commentsCount}</span>
                                 </Link>
+
+                                {canDelete && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteRecommendation(item.id)}
+                                    title="Eliminar recomendación"
+                                    aria-label={`Eliminar recomendación de ${item.title}`}
+                                    className="rounded-full p-2 text-fg-subtle hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                                  >
+                                    <TrashIcon className="w-4 h-4" />
+                                  </button>
+                                )}
                               </div>
+
+                              <Link
+                                href={`/anime/${item.id}`}
+                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-1 text-xs font-bold text-primary hover:text-primary-hover transition-colors focus-visible:outline-2 focus-visible:outline-ring"
+                              >
+                                <span>Entrar al debate</span>
+                              </Link>
                             </div>
                           </div>
                         </article>
                       );
-                    })
-                  )}
-                </div>
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
@@ -916,7 +891,7 @@ export default function Dashboard({
             {activeTab === "viendo" && (
               <div>
                 {watchingItems.length === 0 ? (
-                  <div className="rounded-2xl border border-border bg-surface p-12 text-center shadow-card">
+                  <div className="card p-12 text-center">
                     <p className="text-base font-bold text-fg">
                       Aún no hay ningún anime en estado &quot;Viendo actualmente&quot;.
                     </p>
@@ -930,34 +905,29 @@ export default function Dashboard({
                       <Link
                         key={item.id}
                         href={`/anime/${item.id}`}
-                        className="group rounded-2xl border border-border bg-surface overflow-hidden hover:border-primary hover:shadow-elevated transition-all flex flex-col shadow-card focus-visible:outline-2 focus-visible:outline-ring"
+                        className="card card-hover group relative block aspect-[2/3] overflow-hidden focus-visible:outline-2 focus-visible:outline-ring"
                       >
-                        <div className="relative aspect-[3/4] overflow-hidden bg-surface-subtle">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={item.imageUrl}
-                            alt={item.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="absolute top-2.5 right-2.5">
-                            <span className="rounded-full bg-info-soft/95 backdrop-blur-sm px-2.5 py-0.5 text-[11px] font-bold text-info border border-info-border shadow-sm">
-                              Viendo
-                            </span>
-                          </div>
-                        </div>
-                        <div className="p-3.5 flex-1 flex flex-col justify-between">
-                          <h3 className="text-sm sm:text-base font-bold text-fg group-hover:text-primary transition-colors line-clamp-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.imageUrl}
+                          alt={item.title}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-overlay-strong via-overlay/20 to-transparent"
+                        />
+                        <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-overlay-strong px-2.5 py-1 text-[11px] font-bold text-tier-fg backdrop-blur-md">
+                                                    Viendo
+                        </span>
+                        <div className="absolute inset-x-0 bottom-0 p-3.5">
+                          <h3 className="text-sm sm:text-base font-bold text-tier-fg line-clamp-2">
                             {item.title}
                           </h3>
-                          <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-xs text-fg-muted">
-                            <span>
-                              {item.commentsCount}{" "}
-                              {item.commentsCount === 1 ? "opinión" : "opiniones"}
-                            </span>
-                            <span className="text-primary font-bold group-hover:translate-x-0.5 transition-transform">
-                              Debate →
-                            </span>
-                          </div>
+                          <p className="mt-1 text-xs text-tier-fg/80">
+                            {item.commentsCount}{" "}
+                            {item.commentsCount === 1 ? "opinión" : "opiniones"}
+                          </p>
                         </div>
                       </Link>
                     ))}

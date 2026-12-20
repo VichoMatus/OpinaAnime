@@ -3,13 +3,13 @@ import RegisterForm from "@/components/register-form";
 
 export default function RegisterPage() {
   return (
-    <main className="min-h-screen bg-bg text-fg flex flex-col justify-between px-4 py-10 sm:px-6 sm:py-16">
+    <main className="min-h-screen text-fg flex flex-col justify-between px-4 py-10 sm:px-6 sm:py-16">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
         {/* Cabecera de marca cálida */}
         <div className="mb-6 flex flex-col items-center text-center">
           <div
             aria-hidden="true"
-            className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-fg shadow-elevated font-display text-2xl font-extrabold"
+            className="mb-3 flex h-14 w-14 items-center justify-center bg-brand rounded-2xl text-white shadow-elevated font-display text-2xl font-extrabold"
           >
             OA
           </div>
@@ -19,7 +19,7 @@ export default function RegisterPage() {
         </div>
 
         {/* Tarjeta principal */}
-        <div className="w-full rounded-2xl border border-border bg-surface p-6 sm:p-8 shadow-elevated">
+        <div className="card w-full p-6 sm:p-8 shadow-elevated">
           <div className="mb-6 text-center sm:text-left">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-fg tracking-tight">
               Crea tu cuenta en OpinaAnime
