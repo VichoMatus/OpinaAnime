@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
-import { STATUSES, type AnimeStatus } from "@/lib/community";
+import { STATUSES, recommendationDeleteBlock, type AnimeStatus } from "@/lib/community";
 
 const ADMIN_EMAILS = [
   process.env.ADMIN_EMAIL?.trim().toLowerCase(),
@@ -143,14 +143,12 @@ export async function DELETE(
     );
   }
 
-  if (!isAdmin && isAuthor && recommendation._count.comments > 0) {
-    return NextResponse.json(
-      {
-        error:
-          "No puedes eliminar una recomendación que ya cuenta con comentarios en el debate.",
-      },
-      { status: 403 }
-    );
+  if (!isAdmin) {
+    const block = recommendationDeleteBlock({
+      status: recommendation.status,
+      commentsCount: recommendation._count.comments,
+    });
+    if (block) return NextResponse.json({ error: block }, { status: 403 });
   }
 
   await prisma.recommendation.delete({

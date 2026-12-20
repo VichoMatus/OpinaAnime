@@ -24,3 +24,23 @@ describe("isAnimeStatus", () => {
     expect(isAnimeStatus("OTRA")).toBe(false);
   });
 });
+
+describe("bloqueo de borrado por estado del anime", () => {
+  it("congela el hilo cuando el anime está en Lo veré, Viendo o Terminado", async () => {
+    const { isLockedStatus, recommendationDeleteBlock, commentDeleteBlock } = await import("@/lib/community");
+    for (const status of ["PENDING", "WATCHING", "COMPLETED"]) {
+      expect(isLockedStatus(status)).toBe(true);
+      expect(commentDeleteBlock(status)).toMatch(/no se puede borrar/);
+      expect(recommendationDeleteBlock({ status, commentsCount: 0 })).toMatch(/no se puede borrar/);
+    }
+  });
+
+  it("permite borrar en Recomendación o Descartado, salvo recomendaciones con debate", async () => {
+    const { recommendationDeleteBlock, commentDeleteBlock } = await import("@/lib/community");
+    for (const status of ["RECOMMENDED", "DROPPED"]) {
+      expect(commentDeleteBlock(status)).toBeNull();
+      expect(recommendationDeleteBlock({ status, commentsCount: 0 })).toBeNull();
+      expect(recommendationDeleteBlock({ status, commentsCount: 2 })).toMatch(/comentarios/);
+    }
+  });
+});

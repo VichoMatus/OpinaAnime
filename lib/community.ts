@@ -55,3 +55,29 @@ export function validateRationale(text: string): string | null {
   }
   return null;
 }
+
+/**
+ * Estados en los que el admin ya tomó el anime (lo verá, lo está viendo o lo terminó):
+ * desde ahí el hilo queda "congelado" y los usuarios ya no pueden borrar la recomendación
+ * ni sus comentarios en ese hilo. El admin sí puede.
+ */
+export const LOCKED_STATUSES: readonly AnimeStatus[] = ["PENDING", "WATCHING", "COMPLETED"];
+
+export function isLockedStatus(status: string): boolean {
+  return (LOCKED_STATUSES as readonly string[]).includes(status);
+}
+
+const LOCKED_MESSAGE = (status: string) =>
+  `Este anime ya está en "${STATUS_LABELS[status as AnimeStatus] ?? status}", así que su hilo quedó guardado y no se puede borrar.`;
+
+/** Motivo por el que el autor NO puede borrar su recomendación (null si puede). */
+export function recommendationDeleteBlock(rec: { status: string; commentsCount: number }): string | null {
+  if (isLockedStatus(rec.status)) return LOCKED_MESSAGE(rec.status);
+  if (rec.commentsCount > 0) return "No puedes eliminar una recomendación que ya tiene comentarios en el debate.";
+  return null;
+}
+
+/** Motivo por el que el autor NO puede borrar su comentario (null si puede). */
+export function commentDeleteBlock(recommendationStatus: string): string | null {
+  return isLockedStatus(recommendationStatus) ? LOCKED_MESSAGE(recommendationStatus) : null;
+}

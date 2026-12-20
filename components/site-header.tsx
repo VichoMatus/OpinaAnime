@@ -122,7 +122,11 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
             </button>
           )}
 
-          <div className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-3 text-xs sm:text-sm">
+          <Link
+            href="/actividad"
+            title="Mi actividad"
+            className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-3 text-xs transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+          >
             <Avatar label={user.name || user.email || "?"} size="sm" />
             <span className="max-w-[130px] sm:max-w-[200px] truncate font-medium text-fg">
               {user.name || user.email}
@@ -132,7 +136,7 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
                 ADMIN
               </span>
             )}
-          </div>
+          </Link>
 
           <button
             type="button"

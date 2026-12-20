@@ -6,7 +6,13 @@ import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
 import { ExternalLinkIcon, TrashIcon, ThumbsUpIcon } from "@/components/icons";
-import { COMMENT_MAX, STATUS_LABELS, getStatusBadgeClass } from "@/lib/community";
+import {
+  COMMENT_MAX,
+  STATUS_LABELS,
+  commentDeleteBlock,
+  getStatusBadgeClass,
+  recommendationDeleteBlock,
+} from "@/lib/community";
 import Avatar from "@/components/avatar";
 import GifPicker from "@/components/gif-picker";
 import type { GifResult } from "@/lib/gifs";
@@ -128,7 +134,9 @@ export default function AnimeThread({
 
   const isAdmin = currentUser.role === "ADMIN";
   const isAuthor = item.authorId === currentUser.id;
-  const canDeleteRecommendation = isAdmin || (isAuthor && comments.length === 0);
+  const canDeleteRecommendation =
+    isAdmin || (isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: comments.length }));
+  const threadLocked = !isAdmin && Boolean(commentDeleteBlock(item.status));
 
   // Actualización rápida directa de Tier o Estado
   async function handleQuickUpdate(updates: { tier?: "S" | "A" | "B" | "C" | "D" | "E" | null; status?: string }) {
@@ -377,7 +385,7 @@ export default function AnimeThread({
 
   function renderComment(comment: CommentItem, isReply: boolean) {
     const isCommentAuthor = comment.authorId === currentUser.id;
-    const canDelete = isAdmin || isCommentAuthor;
+    const canDelete = isAdmin || (isCommentAuthor && !threadLocked);
     const threadId = comment.parentId ?? comment.id;
     const authorLabel = comment.author.name || comment.author.email;
 
@@ -738,6 +746,13 @@ export default function AnimeThread({
             </h2>
             <span className="hidden text-xs text-fg-subtle sm:inline">Enter envía · Shift+Enter salto de línea</span>
           </div>
+
+          {threadLocked && (
+            <p className="border-b border-border bg-info-soft/60 px-5 py-2.5 text-xs text-info sm:px-6">
+              Este anime está en &quot;{statusLabels[item.status] ?? item.status}&quot;: el debate quedó guardado y ya no se
+              pueden borrar comentarios. Puedes seguir comentando.
+            </p>
+          )}
 
           {/* Lista de mensajes */}
           <div className="px-2 py-3 sm:px-3">

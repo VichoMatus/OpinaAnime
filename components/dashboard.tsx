@@ -15,6 +15,7 @@ import {
   RATIONALE_MIN,
   STATUS_LABELS,
   getStatusBadgeClass,
+  recommendationDeleteBlock,
   validateRationale,
 } from "@/lib/community";
 
@@ -714,7 +715,9 @@ export default function Dashboard({
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                     {processedItems.map((item) => {
                       const isAuthor = item.authorId === user.id;
-                      const canDelete = isAdmin || (isAuthor && item.commentsCount === 0);
+                      const canDelete =
+                        isAdmin ||
+                        (isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: item.commentsCount }));
                       const authorLabel = item.author.name || item.author.email;
 
                       return (

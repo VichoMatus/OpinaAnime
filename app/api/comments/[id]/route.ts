@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
+import { commentDeleteBlock } from "@/lib/community";
 
 export async function DELETE(
   request: Request,
@@ -14,6 +15,7 @@ export async function DELETE(
   const { id } = await params;
   const comment = await prisma.comment.findUnique({
     where: { id },
+    include: { recommendation: { select: { status: true } } },
   });
 
   if (!comment) {
@@ -28,6 +30,11 @@ export async function DELETE(
       { error: "No tienes permiso para eliminar este comentario." },
       { status: 403 }
     );
+  }
+
+  if (!isAdmin) {
+    const block = commentDeleteBlock(comment.recommendation.status);
+    if (block) return NextResponse.json({ error: block }, { status: 403 });
   }
 
   await prisma.comment.delete({
