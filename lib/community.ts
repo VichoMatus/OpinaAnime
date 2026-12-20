@@ -7,6 +7,9 @@ export const OWNER_NAME = "Vicente Matus";
 export const RATIONALE_MIN = 60;
 export const RATIONALE_MAX = 1500;
 
+/** Largo máximo del nombre visible de un usuario. */
+export const USER_NAME_MAX = 60;
+
 /** Largo máximo de un comentario o respuesta. */
 export const COMMENT_MAX = 2000;
 

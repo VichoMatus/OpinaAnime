@@ -3,12 +3,11 @@ import { compare } from "bcrypt";
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { safeRedirect } from "@/lib/safe-redirect";
+import { isOwnerEmail } from "@/lib/admin";
 
-const ADMIN_EMAILS = [
-  process.env.ADMIN_EMAIL?.trim().toLowerCase(),
-  "vicentematus.games@gmail.com",
-  "vmatus2024@alu.uct.cl",
-].filter(Boolean) as string[];
+/** Mensaje de error que el formulario de login reconoce para cuentas suspendidas. */
+export const SUSPENDED_ERROR = "ACCOUNT_SUSPENDED";
+
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -24,8 +23,9 @@ export const authOptions: NextAuthOptions = {
         const email = credentials.email.trim().toLowerCase();
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user || !(await compare(credentials.password, user.passwordHash))) return null;
-        
-        const role = user.role === "ADMIN" || ADMIN_EMAILS.includes(email) ? "ADMIN" : "USER";
+        if (user.bannedAt) throw new Error(SUSPENDED_ERROR);
+
+        const role = user.role === "ADMIN" || isOwnerEmail(email) ? "ADMIN" : "USER";
         return { id: user.id, name: user.name, email: user.email, role };
       },
     }),
@@ -38,8 +38,7 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub ?? "";
-        const email = session.user.email?.toLowerCase();
-        const isAdmin = token.role === "ADMIN" || (email && ADMIN_EMAILS.includes(email));
+        const isAdmin = token.role === "ADMIN" || isOwnerEmail(session.user.email);
         session.user.role = isAdmin ? "ADMIN" : "USER";
       }
       return session;

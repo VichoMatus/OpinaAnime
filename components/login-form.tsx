@@ -27,7 +27,11 @@ export default function LoginForm() {
       return;
     }
     if (result?.error) {
-      setError("Correo o contraseña incorrectos.");
+      setError(
+        result.error === "ACCOUNT_SUSPENDED"
+          ? "Tu cuenta está suspendida. Habla con el administrador de la comunidad."
+          : "Correo o contraseña incorrectos."
+      );
       setBusy(false);
       return;
     }

@@ -1,12 +1,11 @@
-import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session?.user?.id || session.user.role !== "ADMIN") {
     return NextResponse.json(
       { error: "No autorizado. Solo los administradores pueden sincronizar el catálogo." },

@@ -1,6 +1,5 @@
-import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 const ADMIN_EMAILS = [
@@ -10,7 +9,7 @@ const ADMIN_EMAILS = [
 ].filter(Boolean) as string[];
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   const userEmail = session?.user?.email?.toLowerCase();
   const isAdmin =
     session?.user?.role === "ADMIN" ||

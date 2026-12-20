@@ -1,6 +1,5 @@
-import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import { getActiveSession } from "@/lib/session";
 import { redirect, notFound } from "next/navigation";
 import AnimeThread, { RecommendationDetail } from "@/components/anime-thread";
 
@@ -10,7 +9,7 @@ interface AnimePageProps {
 }
 
 export default async function AnimePage(props: AnimePageProps) {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session?.user?.id) {
     redirect("/login");
   }

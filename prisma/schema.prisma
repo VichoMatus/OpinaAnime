@@ -36,6 +36,7 @@ model User {
   email           String           @unique
   passwordHash    String
   role            Role             @default(USER)
+  bannedAt        DateTime?
   createdAt       DateTime         @default(now())
   recommendations Recommendation[]
   comments        Comment[]

@@ -1,13 +1,12 @@
-import { authOptions } from "@/auth";
 import { mapGiphyResults } from "@/lib/gifs";
-import { getServerSession } from "next-auth";
+import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 const GIPHY_BASE = "https://api.giphy.com/v1/gifs";
 
 /** Proxy de búsqueda de GIFs: la API key nunca llega al navegador. */
 export async function GET(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }

@@ -1,11 +1,10 @@
-import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import { getActiveSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import Dashboard, { ForumRecommendation, UserSession } from "@/components/dashboard";
 
 export default async function Home() {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session?.user?.id) redirect("/login");
 
   const rawRecommendations = await prisma.recommendation.findMany({

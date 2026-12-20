@@ -99,6 +99,12 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
         {/* Derecha: Usuario, badge ADMIN, actualizar catálogo y salir */}
         <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
           {isAdmin && (
+            <Link href="/admin" className="btn btn-secondary min-h-9 px-3 py-1.5 text-xs sm:text-sm">
+              Panel admin
+            </Link>
+          )}
+
+          {isAdmin && (
             <button
               type="button"
               onClick={handleSyncCatalog}

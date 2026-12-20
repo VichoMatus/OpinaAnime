@@ -1,11 +1,10 @@
-import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { validateRationale } from "@/lib/community";
 
 export async function POST(request: Request) {
-  const session = await getServerSession(authOptions);
+  const session = await getActiveSession();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }
