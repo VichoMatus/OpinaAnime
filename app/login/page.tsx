@@ -79,14 +79,25 @@ export default async function LoginPage({
             <p className="text-sm text-fg-muted">
               ¿Primera vez? Entra con tu cuenta de Google y tu perfil se crea solo.
             </p>
+            <p className="mt-3 text-xs leading-relaxed text-fg-subtle">
+              Al entrar aceptas los{" "}
+              <Link href="/terminos" className="underline underline-offset-2 hover:text-fg">
+                términos y condiciones
+              </Link>{" "}
+              y la{" "}
+              <Link href="/privacidad" className="underline underline-offset-2 hover:text-fg">
+                política de privacidad
+              </Link>
+              .
+            </p>
           </div>
         </div>
       </div>
 
       <footer className="mt-8 text-center text-xs text-fg-subtle">
         OpinaAnime • El rincón privado para hablar de anime sin spoilers •{" "}
-        <Link href="/privacidad" className="underline underline-offset-2 hover:text-fg">
-          Privacidad
+        <Link href="/contacto" className="underline underline-offset-2 hover:text-fg">
+          Contacto
         </Link>
       </footer>
     </main>

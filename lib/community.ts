@@ -1,5 +1,14 @@
 // Configuración compartida de la comunidad (cliente y servidor).
 
+/** Correo público del administrador: sugerencias, reportes y solicitudes sobre datos. */
+export const CONTACT_EMAIL = "opinaanime.matus@gmail.com";
+
+/** Enlace que abre un correo al administrador con el asunto y el texto ya puestos. */
+export function contactLink(subject: string, body = ""): string {
+  const text = body && `&body=${encodeURIComponent(body)}`;
+  return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}${text}`;
+}
+
 /** Nombre de usuario: es lo único que ven los demás y la URL del foro. */
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 20;

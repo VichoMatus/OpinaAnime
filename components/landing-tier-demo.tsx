@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { COVERS } from "@/lib/landing-covers";
 import { TIER_CONFIGS, getTierBadgeStyle, type Tier } from "@/lib/tier-styles";
 
 interface DemoAnime {
@@ -9,19 +10,17 @@ interface DemoAnime {
   tier: Tier | null;
 }
 
-const cover = (path: string) => `https://cdn.myanimelist.net/images/anime/${path}.jpg`;
-
 const START: DemoAnime[] = [
-  { title: "Fullmetal Alchemist: Brotherhood", image: cover("1208/94745"), tier: "S" },
-  { title: "Steins;Gate", image: cover("1935/127974"), tier: "A" },
-  { title: "Spy x Family", image: cover("1441/122795"), tier: "B" },
-  { title: "Frieren", image: cover("1015/138006"), tier: null },
-  { title: "Jujutsu Kaisen", image: cover("1171/109222"), tier: null },
-  { title: "Cowboy Bebop", image: cover("4/19644"), tier: null },
-  { title: "Shingeki no Kyojin", image: cover("10/47347"), tier: null },
+  { ...COVERS.fma, tier: "S" },
+  { ...COVERS.steins, tier: "A" },
+  { ...COVERS.spy, tier: "B" },
+  { ...COVERS.frieren, tier: null },
+  { ...COVERS.jujutsu, tier: null },
+  { ...COVERS.bebop, tier: null },
+  { ...COVERS.shingeki, tier: null },
 ];
 
-const DEMO_TIERS = TIER_CONFIGS.slice(0, 4);
+const DEMO_TIERS = TIER_CONFIGS.slice(0, 3);
 
 /** Tier List de prueba: el visitante clasifica unos animes sin crear cuenta. No guarda nada. */
 export default function LandingTierDemo() {
@@ -51,9 +50,9 @@ export default function LandingTierDemo() {
               {animes
                 .filter((anime) => anime.tier === name)
                 .map((anime) => (
-                  <li key={anime.title} className="demo-placed h-16 w-11 shrink-0 sm:h-20 sm:w-14">
+                  <li key={anime.title} className="landing-arrive h-16 w-11 shrink-0 sm:h-20 sm:w-14">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={anime.image} alt={anime.title} className="h-full w-full rounded-lg object-cover shadow-card" />
+                    <img src={anime.image} alt={anime.title} loading="lazy" className="h-full w-full rounded-lg object-cover shadow-card" />
                   </li>
                 ))}
             </ul>
@@ -65,7 +64,7 @@ export default function LandingTierDemo() {
         {current ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img key={current.title} src={current.image} alt="" className="demo-placed h-28 w-20 shrink-0 rounded-xl object-cover shadow-elevated" />
+            <img key={current.title} src={current.image} alt="" className="landing-arrive h-28 w-20 shrink-0 rounded-xl object-cover shadow-elevated" />
             <div className="min-w-0">
               <p aria-live="polite" className="font-display text-lg font-extrabold leading-tight sm:text-xl">
                 ¿Dónde pones {current.title}?

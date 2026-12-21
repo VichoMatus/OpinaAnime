@@ -796,15 +796,37 @@ button {
 }
 
 @layer components {
-  /* Portada: la carátula "cae" en su fila al clasificarla */
-  .demo-placed {
-    animation: demo-placed 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  /* Portada pública: algo llega (una recomendación, un aviso, una carátula a su fila) */
+  .landing-arrive {
+    animation: landing-arrive 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
   }
 
-  @keyframes demo-placed {
+  @keyframes landing-arrive {
     from {
-      transform: translateY(1.5rem) scale(1.15);
+      transform: translateY(1.25rem) scale(0.97);
       opacity: 0;
+    }
+  }
+
+  /* La lista de portadas va duplicada: al recorrer la mitad, el bucle no se nota */
+  .cover-wall {
+    animation: cover-wall 80s linear infinite;
+  }
+
+  .cover-wall:hover {
+    animation-play-state: paused;
+  }
+
+  @keyframes cover-wall {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cover-wall,
+    .landing-arrive {
+      animation: none;
     }
   }
 }

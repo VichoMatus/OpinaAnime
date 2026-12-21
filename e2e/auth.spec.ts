@@ -53,9 +53,13 @@ test("signout devuelve una URL del mismo origen para un callbackUrl con barras n
   expect(new URL(url, baseURL).origin).toBe(new URL(baseURL!).origin);
 });
 
-test("la portada deja probar la Tier List y lleva a iniciar sesión", async ({ page }) => {
+test("la portada muestra el foro con tu nombre, deja probar y lleva a iniciar sesión", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
+  await page.getByLabel("¿Cómo se va a llamar?").fill("Vixo Matu!");
+  await expect(page.getByText("Foro de vixomatu", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Lo terminé" }).click();
+  await expect(page.getByText("10/10")).toBeVisible();
   for (const title of ["Frieren", "Jujutsu Kaisen", "Cowboy Bebop", "Shingeki no Kyojin"]) {
     await expect(page.getByText(`¿Dónde pones ${title}?`)).toBeVisible();
     await page.getByRole("button", { name: /^Tier S/ }).click();
@@ -64,4 +68,20 @@ test("la portada deja probar la Tier List y lleva a iniciar sesión", async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole("link", { name: "Iniciar sesión" }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("el pie lleva a las páginas legales y al correo del administrador", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: "Enviar sugerencia" })).toHaveAttribute("href", /^mailto:.+subject=Sugerencia/);
+  for (const [link, title] of [
+    ["Términos y condiciones", "Términos y condiciones"],
+    ["Política de privacidad", "Política de privacidad"],
+    ["Normas de la comunidad", "Normas de la comunidad"],
+    ["Contacto", "Contacto y sugerencias"],
+  ]) {
+    await page.getByRole("contentinfo").getByRole("link", { name: link, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  }
+  await expect(page.getByRole("link", { name: /Algo no funciona/ })).toHaveAttribute("href", /^mailto:/);
 });

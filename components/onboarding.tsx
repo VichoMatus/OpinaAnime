@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import AnimeSearch, { type CatalogAnime } from "@/components/anime-search";
 import OwnAnimeForm, { type OwnAnime } from "@/components/own-anime-form";
@@ -12,12 +12,21 @@ interface OnboardingProps {
   username: string | null;
   /** Ruta interna a la que se va al terminar. */
   next: string;
+  /** Nombre propuesto desde la portada. */
+  suggested?: string;
 }
 
-export default function Onboarding({ username: initialUsername, next }: OnboardingProps) {
+export default function Onboarding({ username: initialUsername, next, suggested = "" }: OnboardingProps) {
   const [username, setUsername] = useState(initialUsername);
   // Fijo desde la carga: guardar el nombre refresca la página y cambiaría la prop.
   const [isNew] = useState(!initialUsername);
+  const router = useRouter();
+
+  // Llegó desde "Crear mi foro" de la portada pero ya tenía uno: directo a su foro.
+  // Se decide aquí y no en el servidor porque al guardar el nombre la página se refresca con la misma URL.
+  useEffect(() => {
+    if (!isNew && suggested) router.replace("/");
+  }, [isNew, suggested, router]);
 
   return (
     <main className="flex min-h-screen flex-col items-center px-4 py-10 text-fg sm:px-6 sm:py-16">
@@ -33,16 +42,16 @@ export default function Onboarding({ username: initialUsername, next }: Onboardi
             {isNew ? `Paso ${username ? 2 : 1} de 2` : "OpinaAnime"}
           </p>
         </div>
-        {username ? <AnimeStep next={next} /> : <UsernameStep next={next} onDone={setUsername} />}
+        {username ? <AnimeStep next={next} /> : <UsernameStep next={next} suggested={suggested} onDone={setUsername} />}
       </div>
     </main>
   );
 }
 
-function UsernameStep({ next, onDone }: { next: string; onDone: (username: string) => void }) {
+function UsernameStep({ next, suggested, onDone }: { next: string; suggested: string; onDone: (username: string) => void }) {
   const router = useRouter();
   const inputId = useId();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(suggested);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const username = normalizeUsername(value);
