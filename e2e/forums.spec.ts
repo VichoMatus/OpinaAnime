@@ -251,3 +251,25 @@ test("un miembro de otro foro administra el suyo aunque esté vacío, y el admin
   expect((await outsider.get(url.replace("/api/recommendations", "/anime"))).status()).toBe(404);
   expect((await mika.delete(url)).status()).toBe(200);
 });
+
+test("la cabecera lleva al inicio y a la lista de foros", async ({ page }) => {
+  await page.goto("/login");
+  await page.waitForLoadState("networkidle");
+  await login(page, EMAILS.mika);
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  await nav.getByRole("link", { name: "Foros" }).click({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Foros" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Los demás foros del sitio" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: /intruso/ })).toHaveCount(0);
+  await page.getByRole("main").getByRole("link", { name: /tester/ }).click();
+  await expect(page).toHaveURL(/\/foro\/tester$/);
+  await nav.getByRole("link", { name: "Inicio" }).click();
+  await expect(page.getByText("Tu foro privado · tú lo administras")).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/login?callbackUrl=/foros");
+  await page.waitForLoadState("networkidle");
+  await login(page, EMAILS.admin);
+  await expect(page.getByRole("heading", { name: /Los demás foros del sitio/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("main").getByRole("link", { name: /intruso/ })).toBeVisible();
+});

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { ArrowLeftIcon } from "@/components/icons";
 import Avatar from "@/components/avatar";
@@ -24,6 +25,7 @@ interface SiteHeaderProps {
 
 export default function SiteHeader({ user, showBackToForum = false, backHref = "/" }: SiteHeaderProps) {
   const isAdmin = user.role === "ADMIN";
+  const pathname = usePathname();
   const [syncingCatalog, setSyncingCatalog] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
@@ -80,7 +82,7 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
     <header className="sticky top-0 z-[100] border-b border-border bg-glass backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
         {/* Izquierda: Logo + Volver al foro opcional */}
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4 min-w-0">
           {showBackToForum && (
             <Link
               href={backHref}
@@ -110,6 +112,22 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
               </span>
             </div>
           </Link>
+
+          <nav aria-label="Principal" className="flex shrink-0 gap-1">
+            {[
+              { href: "/", label: "Inicio" },
+              { href: "/foros", label: "Foros" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={pathname === item.href ? "page" : undefined}
+                className="btn btn-ghost min-h-9 px-3 py-1.5 text-xs aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary sm:text-sm"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
         </div>
 
         {/* Derecha: Usuario, badge ADMIN, actualizar catálogo y salir */}

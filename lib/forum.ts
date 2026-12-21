@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import type { Session } from "next-auth";
 import { publicName } from "@/lib/community";
@@ -22,6 +23,8 @@ export interface ForumLink {
   name: string;
   animes: number;
   isOwn: boolean;
+  /** Portadas de los últimos animes agregados. */
+  covers: string[];
 }
 
 type Viewer = Session["user"];
@@ -86,22 +89,46 @@ export async function requireRecommendation(id: string) {
   return { user: session.user, recommendation };
 }
 
+const forumLinkSelect = {
+  ...publicUserSelect,
+  _count: { select: { forumItems: true } },
+  forumItems: { orderBy: { createdAt: "desc" }, take: 3, select: { imageUrl: true } },
+} satisfies Prisma.UserSelect;
+
+function toForumLink(owner: Prisma.UserGetPayload<{ select: typeof forumLinkSelect }>, viewerId: string): ForumLink[] {
+  if (!owner.username) return [];
+  return [
+    {
+      username: owner.username,
+      name: publicName(owner),
+      animes: owner._count.forumItems,
+      isOwn: owner.id === viewerId,
+      covers: [...new Set(owner.forumItems.map((item) => item.imageUrl))],
+    },
+  ];
+}
+
 /** Foros a los que puede entrar un usuario: el suyo primero y luego los de sus amigos. */
 export async function listForums(userId: string): Promise<ForumLink[]> {
-  const select = { ...publicUserSelect, _count: { select: { forumItems: true } } } as const;
   const [own, memberships] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select }),
+    prisma.user.findUnique({ where: { id: userId }, select: forumLinkSelect }),
     prisma.membership.findMany({
       where: { memberId: userId },
       orderBy: { createdAt: "asc" },
-      select: { owner: { select } },
+      select: { owner: { select: forumLinkSelect } },
     }),
   ]);
-  return [own, ...memberships.map((m) => m.owner)].flatMap((owner) =>
-    owner?.username
-      ? [{ username: owner.username, name: publicName(owner), animes: owner._count.forumItems, isOwn: owner.id === userId }]
-      : []
-  );
+  return [...(own ? [own] : []), ...memberships.map((m) => m.owner)].flatMap((owner) => toForumLink(owner, userId));
+}
+
+/** Foros en los que el usuario no está. Solo para admins del sitio. */
+export async function listOtherForums(userId: string): Promise<ForumLink[]> {
+  const owners = await prisma.user.findMany({
+    where: { id: { not: userId }, username: { not: null }, members: { none: { memberId: userId } } },
+    orderBy: { username: "asc" },
+    select: forumLinkSelect,
+  });
+  return owners.flatMap((owner) => toForumLink(owner, userId));
 }
 
 /** Animes de un foro, con las reacciones del usuario actual. */

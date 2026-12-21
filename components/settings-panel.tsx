@@ -119,7 +119,7 @@ export default function SettingsPanel({ user, initialInviteCode, initialMembers,
 
   return (
     <div className="flex min-h-screen flex-col text-fg">
-      <SiteHeader user={{ ...user, name: savedUsername }} showBackToForum />
+      <SiteHeader user={{ ...user, name: savedUsername }} />
 
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6 sm:py-10">
         <h1 className="text-3xl font-extrabold tracking-tight">Ajustes</h1>
