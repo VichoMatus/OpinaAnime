@@ -8,6 +8,7 @@ const EMAILS = {
   mika: "e2e-friend@opinaanime.test",
   intruso: "e2e-outsider@opinaanime.test",
   nuevo: "e2e-new@opinaanime.test",
+  admin: "e2e-admin@opinaanime.test",
 };
 const RATIONALE = "Una recomendación de prueba con suficiente detalle para superar el mínimo exigido.";
 const IMAGE = "https://cdn.myanimelist.net/images/anime/1015/138006.jpg";
@@ -132,6 +133,10 @@ test("un invitado nuevo elige nombre de usuario, entra al foro del amigo y puede
 
   await input.fill("tester");
   await input.press("Enter");
+  await expect(page.getByText("Marca la casilla para aceptar los términos y condiciones.")).toBeVisible();
+  expect((await page.request.patch("/api/profile", { data: { username: "nuevo_e2e" } })).status()).toBe(400);
+  await page.getByRole("checkbox", { name: /acepto los términos/ }).check();
+  await input.press("Enter");
   await expect(page.getByText("Ese nombre de usuario ya está ocupado.")).toBeVisible();
   await input.fill("nuevo_e2e");
   await input.press("Enter");
@@ -139,4 +144,55 @@ test("un invitado nuevo elige nombre de usuario, entra al foro del amigo y puede
   await expect(page).toHaveURL(/\/foro\/tester$/, { timeout: 30_000 });
   await page.getByRole("link", { name: /Mi foro/ }).click();
   await expect(page.getByRole("heading", { name: "Invitar a mi foro" })).toBeVisible();
+});
+
+test("un comentario reportado le llega solo al admin, que lo descarta o lo elimina", async ({ page, baseURL }) => {
+  const owner = await apiAs(baseURL!, EMAILS.tester);
+  const member = await apiAs(baseURL!, EMAILS.mika);
+  const outsider = await apiAs(baseURL!, EMAILS.intruso);
+  const title = `Con reporte ${Date.now()}`;
+  const { id } = await (await owner.post("/api/recommendations", { data: { title, imageUrl: IMAGE, status: "WATCHING" } })).json();
+  const comment = async (body: string) =>
+    (await (await owner.post(`/api/recommendations/${id}/comments`, { data: { body } })).json()).id as string;
+  const first = await comment(`Primero ${title}`);
+  await comment(`Segundo ${title}`);
+
+  const data = { reason: "abuse" };
+  expect((await outsider.post(`/api/comments/${first}/report`, { data })).status()).toBe(404);
+  expect((await owner.post(`/api/comments/${first}/report`, { data })).status()).toBe(400);
+  expect((await member.post(`/api/comments/${first}/report`, { data: { reason: "nada" } })).status()).toBe(400);
+  expect((await member.post(`/api/comments/${first}/report`, { data })).status()).toBe(201);
+  expect((await member.post(`/api/comments/${first}/report`, { data })).status()).toBe(409);
+  expect((await owner.get("/api/admin/reports")).status()).toBe(403);
+  expect((await member.delete(`/api/admin/reports/${first}`)).status()).toBe(403);
+
+  // El segundo se reporta desde la página.
+  await page.goto(`/login?callbackUrl=/anime/${id}`);
+  await page.waitForLoadState("networkidle");
+  await login(page, EMAILS.mika);
+  const message = page.getByRole("article").filter({ hasText: `Segundo ${title}` });
+  await message.getByRole("button", { name: "Reportar" }).click({ timeout: 30_000 });
+  await message.getByLabel("¿Por qué lo reportas?").selectOption({ label: "Spoiler sin avisar" });
+  await message.getByLabel("Detalles (opcional)").fill("Cuenta el final");
+  await message.getByRole("button", { name: "Enviar reporte" }).click();
+  await expect(message.getByText("Reporte enviado.")).toBeVisible();
+
+  await page.context().clearCookies();
+  await page.goto("/login?callbackUrl=/admin");
+  await page.waitForLoadState("networkidle");
+  await login(page, EMAILS.admin);
+  const row = (text: string) => page.getByRole("listitem").filter({ hasText: `${text} ${title}` });
+  await expect(row("Segundo").first()).toContainText("Cuenta el final", { timeout: 30_000 });
+  await expect(page.getByRole("link", { name: /Panel admin \d+ reporte/ })).toBeVisible();
+
+  await row("Primero").getByRole("button", { name: "Descartar reporte" }).click();
+  await expect(page.getByText("Reporte descartado.")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await row("Segundo").getByRole("button", { name: "Eliminar comentario" }).click();
+  await expect(page.getByText("Comentario eliminado.")).toBeVisible();
+
+  const html = await (await member.get(`/anime/${id}`)).text();
+  expect(html).toContain(`Primero ${title}`);
+  expect(html).not.toContain(`Segundo ${title}`);
+  await owner.delete(`/api/recommendations/${id}`);
 });

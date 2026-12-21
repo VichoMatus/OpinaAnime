@@ -32,6 +32,9 @@ const OUTSIDER_USER = { email: "e2e-outsider@opinaanime.test", password, name: "
 /** Recién llegado, sin nombre de usuario: sirve para probar la bienvenida. */
 const NEW_USER = { email: "e2e-new@opinaanime.test", password, name: "Recién Llegado", username: null, inviteCode: null };
 
+/** Administrador del sitio: revisa los reportes. */
+const ADMIN_USER = { email: "e2e-admin@opinaanime.test", password, name: "Admin E2E", username: "e2e_admin", inviteCode: "e2e-invite-admin", role: "ADMIN" };
+
 // Foro de tester. Todo lo recomienda mika, salvo los que llevan `own: true` (los agregó el propio dueño).
 const RECOMMENDATIONS = [
   {
@@ -145,8 +148,8 @@ async function upsertUser({ email, password, ...profile }) {
   const passwordHash = await bcrypt.hash(password, 10);
   return prisma.user.upsert({
     where: { email },
-    update: { ...profile, passwordHash, role: "USER" },
-    create: { ...profile, email, passwordHash, role: "USER" },
+    update: { role: "USER", ...profile, passwordHash },
+    create: { role: "USER", ...profile, email, passwordHash },
   });
 }
 
@@ -154,6 +157,7 @@ async function main() {
   const users = { e2e: await upsertUser(E2E_USER), friend: await upsertUser(FRIEND_USER) };
   const outsider = await upsertUser(OUTSIDER_USER);
   const newcomer = await upsertUser(NEW_USER);
+  await upsertUser(ADMIN_USER);
   const ownerId = users.e2e.id;
 
   // Deja las membresías y los foros de los usuarios de prueba en su estado inicial.
@@ -197,7 +201,7 @@ async function main() {
   }
 
   console.log(
-    `[seed-e2e] OK: 4 usuarios, ${recIds.length} recomendaciones, ${COMMENTS.length} comentarios.`,
+    `[seed-e2e] OK: 5 usuarios, ${recIds.length} recomendaciones, ${COMMENTS.length} comentarios.`,
   );
   console.log(`[seed-e2e] Dueño: ${E2E_USER.email} (/foro/${E2E_USER.username}) · Miembro: ${FRIEND_USER.email}`);
   console.log(`[seed-e2e] Detalle de ejemplo: /anime/${recs[52991].id}`);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { ArrowLeftIcon } from "@/components/icons";
@@ -26,6 +26,20 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
   const isAdmin = user.role === "ADMIN";
   const [syncingCatalog, setSyncingCatalog] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
+
+  const [pendingReports, setPendingReports] = useState(0);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    fetch("/api/admin/reports")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => active && data && setPendingReports(data.pending))
+      .catch(() => null); // Sin aviso, pero el panel sigue mostrando los reportes.
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
 
   async function handleSignOut() {
     await signOut({ redirect: false });
@@ -103,6 +117,11 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
           {isAdmin && (
             <Link href="/admin" className="btn btn-secondary min-h-9 px-3 py-1.5 text-xs sm:text-sm">
               Panel admin
+              {pendingReports > 0 && (
+                <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger">
+                  {pendingReports} {pendingReports === 1 ? "reporte" : "reportes"}
+                </span>
+              )}
             </Link>
           )}
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AnimeSearch, { type CatalogAnime } from "@/components/anime-search";
 import OwnAnimeForm, { type OwnAnime } from "@/components/own-anime-form";
@@ -52,6 +53,7 @@ function UsernameStep({ next, suggested, onDone }: { next: string; suggested: st
   const router = useRouter();
   const inputId = useId();
   const [value, setValue] = useState(suggested);
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const username = normalizeUsername(value);
@@ -64,13 +66,17 @@ function UsernameStep({ next, suggested, onDone }: { next: string; suggested: st
       setError(invalid);
       return;
     }
+    if (!accepted) {
+      setError("Marca la casilla para aceptar los términos y condiciones.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       const res = await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username }),
+        body: JSON.stringify({ username, acceptTerms: accepted }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -128,6 +134,34 @@ function UsernameStep({ next, suggested, onDone }: { next: string; suggested: st
             Letras sin tilde, números y guion bajo. Tu foro será{" "}
             <strong className="text-fg">/foro/{username || "tu_nombre"}</strong>
           </p>
+        </div>
+        <div className="flex items-start gap-3 text-sm leading-relaxed text-fg-muted">
+          <input
+            id={`${inputId}-terms`}
+            type="checkbox"
+            required
+            checked={accepted}
+            onChange={(e) => {
+              setAccepted(e.target.checked);
+              setError("");
+            }}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+          />
+          <label htmlFor={`${inputId}-terms`}>
+            Tengo 14 años o más y acepto los{" "}
+            <Link href="/terminos" target="_blank" className="font-semibold text-primary underline underline-offset-2">
+              términos y condiciones
+            </Link>
+            , las{" "}
+            <Link href="/normas" target="_blank" className="font-semibold text-primary underline underline-offset-2">
+              normas
+            </Link>{" "}
+            y la{" "}
+            <Link href="/privacidad" target="_blank" className="font-semibold text-primary underline underline-offset-2">
+              política de privacidad
+            </Link>
+            .
+          </label>
         </div>
         {error && (
           <p id={`${inputId}-error`} role="alert" className="form-error">

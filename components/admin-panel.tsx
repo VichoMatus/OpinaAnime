@@ -39,10 +39,17 @@ export interface AdminComment {
   forum: { ownerId: string; name: string; username: string | null };
 }
 
+/** Comentario con reportes sin revisar. */
+export interface AdminReport {
+  comment: AdminComment;
+  items: { id: string; reason: string; details: string | null; createdAt: string; reporter: { id: string; name: string } }[];
+}
+
 interface AdminPanelProps {
   currentUser: HeaderUser;
   users: AdminUser[];
   comments: AdminComment[];
+  reports: AdminReport[];
   totalComments: number;
   commentsLimit: number;
 }
@@ -70,10 +77,14 @@ export default function AdminPanel({
   currentUser,
   users: initialUsers,
   comments: initialComments,
+  reports: initialReports,
   totalComments,
   commentsLimit,
 }: AdminPanelProps) {
-  const [tab, setTab] = useState<"users" | "forums" | "comments">("users");
+  const [tab, setTab] = useState<"users" | "forums" | "comments" | "reports">(
+    initialReports.length ? "reports" : "users"
+  );
+  const [reports, setReports] = useState(initialReports);
   const [users, setUsers] = useState(initialUsers);
   const [comments, setComments] = useState(initialComments);
   const [commentsTotal, setCommentsTotal] = useState(totalComments);
@@ -179,6 +190,13 @@ export default function AdminPanel({
       const removed = comments.filter(isRemoved).length;
       setComments((prev) => prev.filter((c) => !isRemoved(c)));
       setCommentsTotal((n) => Math.max(0, n - removed));
+      // También se van los reportes que hizo.
+      setReports((prev) =>
+        prev
+          .filter((r) => !isRemoved(r.comment))
+          .map((r) => ({ ...r, items: r.items.filter((item) => item.reporter.id !== user.id) }))
+          .filter((r) => r.items.length > 0)
+      );
       setNotice({ text: `La cuenta de ${label} fue eliminada.`, type: "success" });
     } catch {
       setNotice({ text: "Error de conexión al eliminar el usuario.", type: "error" });
@@ -204,6 +222,7 @@ export default function AdminPanel({
       }
       const removedIds = new Set([comment.id, ...comments.filter((c) => c.parentId === comment.id).map((c) => c.id)]);
       setComments((prev) => prev.filter((c) => !removedIds.has(c.id)));
+      setReports((prev) => prev.filter((r) => r.comment.id !== comment.id && r.comment.parentId !== comment.id));
       setCommentsTotal((n) => Math.max(0, n - 1 - comment.replies));
       const author = users.find((u) => u.id === comment.author.id);
       if (author) {
@@ -212,6 +231,24 @@ export default function AdminPanel({
       setNotice({ text: "Comentario eliminado.", type: "success" });
     } catch {
       setNotice({ text: "Error de conexión al eliminar el comentario.", type: "error" });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function dismissReport(comment: AdminComment) {
+    setBusyId(comment.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/admin/reports/${comment.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setNotice({ text: await readError(res, "No se pudo descartar el reporte."), type: "error" });
+        return;
+      }
+      setReports((prev) => prev.filter((r) => r.comment.id !== comment.id));
+      setNotice({ text: "Reporte descartado. El comentario sigue publicado.", type: "success" });
+    } catch {
+      setNotice({ text: "Error de conexión al descartar el reporte.", type: "error" });
     } finally {
       setBusyId(null);
     }
@@ -294,6 +331,12 @@ export default function AdminPanel({
               Comentarios
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "comments" ? "bg-brand text-white" : "bg-surface text-fg-subtle"}`}>
                 {commentsTotal}
+              </span>
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "reports"} onClick={() => setTab("reports")} className="segmented-item">
+              Reportes
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "reports" ? "bg-brand text-white" : reports.length ? "bg-danger-soft text-danger" : "bg-surface text-fg-subtle"}`}>
+                {reports.length}
               </span>
             </button>
           </div>
@@ -578,6 +621,83 @@ export default function AdminPanel({
                       >
                         <TrashIcon className="h-4 w-4" />
                       </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {tab === "reports" && (
+          <section>
+            {reports.length === 0 ? (
+              <div className="card p-10 text-center text-sm text-fg-muted">No hay reportes por revisar.</div>
+            ) : (
+              <ul className="card divide-y divide-border overflow-hidden">
+                {reports.map(({ comment, items }) => {
+                  const author = users.find((u) => u.id === comment.author.id);
+                  const authorLabel = comment.author.username ? `@${comment.author.username}` : comment.author.name || comment.author.email;
+                  const busy = busyId === comment.id || (author !== undefined && busyId === author.id);
+                  return (
+                    <li key={comment.id} className="p-4 sm:p-5">
+                      <p className="text-sm">
+                        <span className="font-bold">{authorLabel}</span>{" "}
+                        <span className="text-fg-subtle">en</span>{" "}
+                        <Link href={`/anime/${comment.recommendation.id}`} className="font-semibold text-primary hover:underline">
+                          {comment.recommendation.title}
+                        </Link>{" "}
+                        <span className="text-xs text-fg-subtle">
+                          foro de {comment.forum.name} · {formatDate(comment.createdAt)}
+                          {author?.bannedAt && " · autor suspendido"}
+                        </span>
+                      </p>
+                      {comment.body && <p className="mt-2 whitespace-pre-wrap break-words text-fg">{comment.body}</p>}
+                      {comment.gifUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={comment.gifUrl} alt="GIF" loading="lazy" className="mt-2 max-h-32 rounded-lg border border-border" />
+                      )}
+
+                      <ul className="mt-3 space-y-1 text-sm text-fg-muted">
+                        {items.map((item) => (
+                          <li key={item.id} className="break-words">
+                            <strong className="text-danger">{item.reason}</strong>
+                            {item.details && <>: {item.details}</>}{" "}
+                            <span className="text-xs text-fg-subtle">
+                              (reportado por {item.reporter.name}, {formatDate(item.createdAt)})
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => deleteComment(comment)}
+                          className="btn btn-danger min-h-9 px-3.5 py-1.5 text-xs"
+                        >
+                          Eliminar comentario
+                        </button>
+                        {author && !author.isOwner && author.id !== currentUser.id && !author.bannedAt && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => toggleBan(author)}
+                            className="btn btn-secondary min-h-9 px-3.5 py-1.5 text-xs"
+                          >
+                            Suspender autor
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => dismissReport(comment)}
+                          className="btn btn-ghost min-h-9 px-3.5 py-1.5 text-xs"
+                        >
+                          Descartar reporte
+                        </button>
+                      </div>
                     </li>
                   );
                 })}

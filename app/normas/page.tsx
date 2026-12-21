@@ -55,9 +55,9 @@ export default function RulesPage() {
       <section>
         <h2>Si alguien no cumple</h2>
         <p>
-          El dueño del foro puede borrar publicaciones y sacar miembros. Si no se resuelve, o el problema es con el dueño,
-          escribe a <a href={contactLink("Reporte de contenido", "Foro:\nUsuario:\nQué pasó:\n")}>{CONTACT_EMAIL}</a>.
-          Según la gravedad, se borra el contenido o se elimina la cuenta.
+          Usa “Reportar” debajo del comentario y lo revisará el administrador del sitio. El dueño del foro también puede
+          borrar publicaciones y sacar miembros. Para cualquier otro problema, escribe a <a href={contactLink("Reporte de contenido", "Foro:\nUsuario:\nQué pasó:\n")}>{CONTACT_EMAIL}</a>.
+          Según la gravedad, se borra el contenido, se suspende la cuenta o se elimina.
         </p>
       </section>
     </LegalPage>

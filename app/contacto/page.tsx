@@ -20,7 +20,7 @@ const TOPICS = [
   },
   {
     title: "Quiero reportar a alguien o algo",
-    text: "Di en qué foro fue y quién lo publicó. No le contaremos quién lo reportó.",
+    text: "Si es un comentario, usa “Reportar” debajo de él. Para lo demás, di en qué foro fue y quién lo publicó. No le contaremos quién lo reportó.",
     href: contactLink("Reporte de contenido", "Foro:\nUsuario:\nQué pasó:\n"),
   },
   {

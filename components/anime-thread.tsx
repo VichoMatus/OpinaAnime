@@ -16,6 +16,7 @@ import {
   recommendationDeleteBlock,
 } from "@/lib/community";
 import Avatar from "@/components/avatar";
+import ReportForm from "@/components/report-form";
 import GifPicker from "@/components/gif-picker";
 import { ScoreSelect } from "@/components/own-anime-form";
 import type { ForumInfo } from "@/lib/forum";
@@ -410,6 +411,8 @@ export default function AnimeThread({
     }
   }
 
+  const [reportingId, setReportingId] = useState<string | null>(null);
+
   function openReply(commentId: string) {
     setReplyingTo(commentId);
     setReplyBody("");
@@ -554,7 +557,18 @@ export default function AnimeThread({
             >
               Responder
             </button>
+            {!isCommentAuthor && currentUser.role !== "ADMIN" && (
+              <button
+                type="button"
+                aria-expanded={reportingId === comment.id}
+                onClick={() => setReportingId(reportingId === comment.id ? null : comment.id)}
+                className="rounded-full px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-danger cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Reportar
+              </button>
+            )}
           </div>
+          {reportingId === comment.id && <ReportForm commentId={comment.id} onClose={() => setReportingId(null)} />}
         </div>
 
         {canDelete && (

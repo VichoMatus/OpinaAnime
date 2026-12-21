@@ -154,3 +154,22 @@ export function recommendationDeleteBlock(rec: { status: string; commentsCount: 
 export function commentDeleteBlock(recommendationStatus: string): string | null {
   return isLockedStatus(recommendationStatus) ? LOCKED_MESSAGE(recommendationStatus) : null;
 }
+
+/** Motivos para reportar un comentario. */
+export const REPORT_REASONS = {
+  abuse: "Insultos, acoso u odio",
+  spoiler: "Spoiler sin avisar",
+  explicit: "Contenido sexual o violento",
+  privacy: "Publica datos personales",
+  spam: "Publicidad, engaño o piratería",
+  other: "Otro motivo",
+} as const;
+
+export type ReportReason = keyof typeof REPORT_REASONS;
+
+export function isReportReason(value: unknown): value is ReportReason {
+  return typeof value === "string" && Object.hasOwn(REPORT_REASONS, value);
+}
+
+/** Largo máximo del detalle de un reporte. */
+export const REPORT_DETAILS_MAX = 500;

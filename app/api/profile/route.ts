@@ -14,10 +14,14 @@ export async function PATCH(request: Request) {
   const username = normalizeUsername(body?.username);
   const error = validateUsername(username);
   if (error) return NextResponse.json({ error }, { status: 400 });
+  const isNew = !session.user.username;
+  if (isNew && body?.acceptTerms !== true) {
+    return NextResponse.json({ error: "Debes aceptar los términos y condiciones para crear tu foro." }, { status: 400 });
+  }
 
   try {
     await prisma.$transaction([
-      prisma.user.update({ where: { id: session.user.id }, data: { username } }),
+      prisma.user.update({ where: { id: session.user.id }, data: { username, ...(isNew && { termsAcceptedAt: new Date() }) } }),
       prisma.user.updateMany({
         where: { id: session.user.id, inviteCode: null },
         data: { inviteCode: newInviteCode() },

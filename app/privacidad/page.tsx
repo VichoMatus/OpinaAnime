@@ -38,6 +38,10 @@ export default function PrivacyPage() {
             <strong className="text-fg">Tus foros:</strong> a cuáles perteneces y quiénes son miembros del tuyo.
           </li>
           <li>
+            <strong className="text-fg">Reportes y aceptación:</strong> los comentarios que reportas, con su motivo, y la
+            fecha en que aceptaste los términos. Solo el administrador del sitio ve quién hizo un reporte.
+          </li>
+          <li>
             <strong className="text-fg">Cookies de sesión:</strong> una cookie necesaria para mantener tu sesión
             iniciada. No usamos cookies de publicidad ni de seguimiento.
           </li>

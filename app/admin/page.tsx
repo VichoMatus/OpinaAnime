@@ -1,20 +1,52 @@
+import type { Prisma } from "@prisma/client";
 import { isOwnerEmail } from "@/lib/admin";
-import { publicName } from "@/lib/community";
+import { REPORT_REASONS, isReportReason, publicName } from "@/lib/community";
 import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { redirect } from "next/navigation";
-import AdminPanel, { type AdminComment, type AdminUser } from "@/components/admin-panel";
+import AdminPanel, { type AdminComment, type AdminReport, type AdminUser } from "@/components/admin-panel";
 
 export const metadata = { title: "Panel de administración — OpinaAnime" };
 
 const COMMENTS_LIMIT = 300;
+
+const commentSelect = {
+  id: true,
+  body: true,
+  gifUrl: true,
+  createdAt: true,
+  parentId: true,
+  author: { select: { id: true, name: true, username: true, email: true } },
+  recommendation: {
+    select: { id: true, title: true, authorId: true, owner: { select: { id: true, name: true, username: true } } },
+  },
+  _count: { select: { replies: true } },
+} satisfies Prisma.CommentSelect;
+
+function toAdminComment(c: Prisma.CommentGetPayload<{ select: typeof commentSelect }>): AdminComment {
+  return {
+    id: c.id,
+    body: c.body,
+    gifUrl: c.gifUrl,
+    createdAt: c.createdAt.toISOString(),
+    parentId: c.parentId,
+    replies: c._count.replies,
+    author: c.author,
+    recommendation: { id: c.recommendation.id, title: c.recommendation.title, authorId: c.recommendation.authorId },
+    forum: {
+      ownerId: c.recommendation.owner.id,
+      name: publicName(c.recommendation.owner),
+      username: c.recommendation.owner.username,
+    },
+  };
+}
 
 export default async function AdminPage() {
   const session = await getActiveSession();
   if (!session) redirect("/login");
   if (session.user.role !== "ADMIN") redirect("/");
 
-  const [rawUsers, rawComments, totalComments] = await Promise.all([
+  const [rawUsers, rawComments, totalComments, rawReported] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: "desc" },
       select: {
@@ -35,20 +67,27 @@ export default async function AdminPage() {
     prisma.comment.findMany({
       orderBy: { createdAt: "desc" },
       take: COMMENTS_LIMIT,
-      select: {
-        id: true,
-        body: true,
-        gifUrl: true,
-        createdAt: true,
-        parentId: true,
-        author: { select: { id: true, name: true, username: true, email: true } },
-        recommendation: {
-          select: { id: true, title: true, authorId: true, owner: { select: { id: true, name: true, username: true } } },
-        },
-        _count: { select: { replies: true } },
-      },
+      select: commentSelect,
     }),
     prisma.comment.count(),
+    prisma.comment.findMany({
+      where: { reports: { some: { resolvedAt: null } } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        ...commentSelect,
+        reports: {
+          where: { resolvedAt: null },
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            reason: true,
+            details: true,
+            createdAt: true,
+            reporter: { select: { id: true, name: true, username: true } },
+          },
+        },
+      },
+    }),
   ]);
 
   const users: AdminUser[] = rawUsers.map((u) => ({
@@ -67,20 +106,16 @@ export default async function AdminPage() {
     votes: u._count.votes,
   }));
 
-  const comments: AdminComment[] = rawComments.map((c) => ({
-    id: c.id,
-    body: c.body,
-    gifUrl: c.gifUrl,
-    createdAt: c.createdAt.toISOString(),
-    parentId: c.parentId,
-    replies: c._count.replies,
-    author: c.author,
-    recommendation: { id: c.recommendation.id, title: c.recommendation.title, authorId: c.recommendation.authorId },
-    forum: {
-      ownerId: c.recommendation.owner.id,
-      name: publicName(c.recommendation.owner),
-      username: c.recommendation.owner.username,
-    },
+  const comments = rawComments.map(toAdminComment);
+  const reports: AdminReport[] = rawReported.map(({ reports: items, ...comment }) => ({
+    comment: toAdminComment(comment),
+    items: items.map((r) => ({
+      id: r.id,
+      reason: isReportReason(r.reason) ? REPORT_REASONS[r.reason] : r.reason,
+      details: r.details,
+      createdAt: r.createdAt.toISOString(),
+      reporter: { id: r.reporter.id, name: publicName(r.reporter) },
+    })),
   }));
 
   return (
@@ -88,6 +123,7 @@ export default async function AdminPage() {
       currentUser={session.user}
       users={users}
       comments={comments}
+      reports={reports}
       totalComments={totalComments}
       commentsLimit={COMMENTS_LIMIT}
     />

@@ -80,7 +80,7 @@ export default async function LoginPage({
               ¿Primera vez? Entra con tu cuenta de Google y tu perfil se crea solo.
             </p>
             <p className="mt-3 text-xs leading-relaxed text-fg-subtle">
-              Al entrar aceptas los{" "}
+              Para crear tu foro te pediremos aceptar los{" "}
               <Link href="/terminos" className="underline underline-offset-2 hover:text-fg">
                 términos y condiciones
               </Link>{" "}
