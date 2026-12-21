@@ -794,3 +794,17 @@ button {
     }
   }
 }
+
+@layer components {
+  /* Portada: la carátula "cae" en su fila al clasificarla */
+  .demo-placed {
+    animation: demo-placed 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+
+  @keyframes demo-placed {
+    from {
+      transform: translateY(1.5rem) scale(1.15);
+      opacity: 0;
+    }
+  }
+}

@@ -1,8 +1,23 @@
+import { Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { isAnimeStatus, isValidScore, validateRationale } from "@/lib/community";
+import { isMember } from "@/lib/forum";
 import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
-import { NextResponse } from "next/server";
-import { validateRationale } from "@/lib/community";
+import { isTier } from "@/lib/tier-styles";
 
+function duplicate(existing: { id: string; title: string } | null) {
+  return NextResponse.json(
+    { error: "Este anime ya está en el foro.", recommendationId: existing?.id, title: existing?.title },
+    { status: 409 }
+  );
+}
+
+/**
+ * Agrega un anime a un foro.
+ * - En el foro de otro (forumId): es una recomendación y exige fundamento.
+ * - En el propio: el dueño registra un anime suyo con estado, tier, nota y reseña opcionales.
+ */
 export async function POST(request: Request) {
   const session = await getActiveSession();
   if (!session?.user?.id) {
@@ -15,65 +30,70 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Solicitud no válida." }, { status: 400 });
   }
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Solicitud no válida." }, { status: 400 });
+  }
+
+  const userId = session.user.id;
+  const ownerId = typeof body.forumId === "string" && body.forumId ? body.forumId : userId;
+  const isOwn = ownerId === userId;
+  if (!isOwn && !(await isMember(ownerId, userId))) {
+    return NextResponse.json({ error: "No perteneces a este foro." }, { status: 403 });
+  }
+
   const title = String(body.title ?? "").trim();
   const imageUrl = String(body.imageUrl ?? "").trim();
-  const rationale = String(body.rationale ?? "").trim();
-  const rawMalId = body.mal_id;
-  const mal_id = rawMalId ? parseInt(String(rawMalId), 10) : null;
-
-  if (!title || !imageUrl || !rationale) {
-    return NextResponse.json(
-      { error: "Completa el título, la imagen y el fundamento." },
-      { status: 400 }
-    );
+  const mal_id = parseInt(String(body.mal_id ?? ""), 10) || null;
+  if (!title || !/^https?:\/\//.test(imageUrl)) {
+    return NextResponse.json({ error: "Faltan el título o la imagen del anime." }, { status: 400 });
   }
 
-  const rationaleError = validateRationale(rationale);
-  if (rationaleError) {
-    return NextResponse.json({ error: rationaleError }, { status: 400 });
-  }
-
-  // Verificar si ya existe este mal_id para evitar duplicados
-  if (mal_id && !isNaN(mal_id)) {
-    const existing = await prisma.recommendation.findUnique({
-      where: { mal_id },
-      select: { id: true, title: true },
-    });
-
-    if (existing) {
-      return NextResponse.json(
-        {
-          error: "Este anime ya ha sido recomendado en la plataforma.",
-          recommendationId: existing.id,
-          title: existing.title,
-        },
-        { status: 409 }
-      );
+  let details: Pick<Prisma.RecommendationUncheckedCreateInput, "rationale" | "status" | "tier" | "tierOrder" | "score" | "adminReview">;
+  if (isOwn) {
+    const status = body.status ?? "COMPLETED";
+    const tier = body.tier || null;
+    const score = body.score ?? null;
+    if (!isAnimeStatus(status)) return NextResponse.json({ error: "Estado no válido." }, { status: 400 });
+    if (tier !== null && !isTier(tier)) return NextResponse.json({ error: "Tier no válido." }, { status: 400 });
+    if (score !== null && !isValidScore(score)) {
+      return NextResponse.json({ error: "La nota debe ser un número entero del 1 al 10." }, { status: 400 });
     }
+    details = {
+      rationale: "",
+      status,
+      tier,
+      // Al final de su fila en la Tier List.
+      tierOrder: tier ? await prisma.recommendation.count({ where: { ownerId, tier } }) : 0,
+      score,
+      adminReview: String(body.adminReview ?? "").trim() || null,
+    };
+  } else {
+    const rationale = String(body.rationale ?? "").trim();
+    const rationaleError = validateRationale(rationale);
+    if (rationaleError) return NextResponse.json({ error: rationaleError }, { status: 400 });
+    details = { rationale };
   }
 
-  const recommendation = await prisma.recommendation.create({
-    data: {
-      title,
-      imageUrl,
-      rationale,
-      mal_id: mal_id && !isNaN(mal_id) ? mal_id : null,
-      authorId: session.user.id,
-    },
-    include: {
-      author: {
-        select: { id: true, name: true, email: true, role: true },
-      },
-      comments: {
-        include: {
-          author: { select: { id: true, name: true, email: true, role: true } },
-        },
-      },
-      _count: {
-        select: { comments: true },
-      },
-    },
-  });
+  const findExisting = () =>
+    mal_id
+      ? prisma.recommendation.findUnique({
+          where: { ownerId_mal_id: { ownerId, mal_id } },
+          select: { id: true, title: true },
+        })
+      : null;
+  const existing = await findExisting();
+  if (existing) return duplicate(existing);
 
-  return NextResponse.json(recommendation, { status: 201 });
+  try {
+    const recommendation = await prisma.recommendation.create({
+      data: { title, imageUrl, mal_id, authorId: userId, ownerId, ...details },
+    });
+    return NextResponse.json(recommendation, { status: 201 });
+  } catch (error) {
+    // Dos personas agregaron el mismo anime a la vez.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return duplicate(await findExisting());
+    }
+    throw error;
+  }
 }

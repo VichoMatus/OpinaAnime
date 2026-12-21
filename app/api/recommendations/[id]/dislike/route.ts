@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { validateDislikeReason } from "@/lib/community";
+import { publicUserSelect, requireRecommendation, toPublicUser } from "@/lib/forum";
 import { isAllowedGifUrl } from "@/lib/gifs";
 import { getReactionState } from "@/lib/reactions";
-import { getActiveSession } from "@/lib/session";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 
@@ -19,13 +19,10 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getActiveSession();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
-  }
-
   const { id: recommendationId } = await params;
-  const userId = session.user.id;
+  const access = await requireRecommendation(recommendationId);
+  if (access.error) return access.error;
+  const userId = access.user.id;
 
   let body: Record<string, unknown>;
   try {
@@ -46,14 +43,6 @@ export async function POST(
   }
   const gifUrl = isAllowedGifUrl(rawGif) ? rawGif : null;
 
-  const exists = await prisma.recommendation.findUnique({
-    where: { id: recommendationId },
-    select: { id: true },
-  });
-  if (!exists) {
-    return NextResponse.json({ error: "Recomendación no encontrada." }, { status: 404 });
-  }
-
   let comment;
   try {
     comment = await prisma.$transaction(async (tx) => {
@@ -66,7 +55,7 @@ export async function POST(
       const created = await tx.comment.create({
         data: { body: text, gifUrl, authorId: userId, recommendationId, parentId: null },
         include: {
-          author: { select: { id: true, name: true, email: true, role: true } },
+          author: { select: publicUserSelect },
         },
       });
       await tx.dislike.create({
@@ -85,7 +74,7 @@ export async function POST(
   }
 
   const state = await getReactionState(recommendationId, userId);
-  return NextResponse.json({ comment: { ...comment, isDislike: true }, ...state }, { status: 201 });
+  return NextResponse.json({ comment: { ...comment, author: toPublicUser(comment.author), isDislike: true }, ...state }, { status: 201 });
 }
 
 /** Quita la marca de "No me gusta". El comentario que la justificaba queda publicado. */
@@ -93,13 +82,10 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getActiveSession();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
-  }
-
   const { id: recommendationId } = await params;
-  const userId = session.user.id;
+  const access = await requireRecommendation(recommendationId);
+  if (access.error) return access.error;
+  const userId = access.user.id;
 
   await prisma.dislike.deleteMany({ where: { userId, recommendationId } });
 

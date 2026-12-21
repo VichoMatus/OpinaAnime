@@ -11,12 +11,18 @@ import { USER_NAME_MAX } from "@/lib/community";
 export interface AdminUser {
   id: string;
   name: string | null;
+  /** null si todavía no completó la bienvenida: aún no tiene foro. */
+  username: string | null;
   email: string;
   role: "ADMIN" | "USER";
+  /** Cuenta principal del sitio: protegida, siempre admin. */
   isOwner: boolean;
   bannedAt: string | null;
   createdAt: string;
   recommendations: number;
+  /** Animes y miembros de SU foro. */
+  forumAnimes: number;
+  members: { id: string; name: string }[];
   comments: number;
   votes: number;
 }
@@ -28,8 +34,9 @@ export interface AdminComment {
   createdAt: string;
   parentId: string | null;
   replies: number;
-  author: { id: string; name: string | null; email: string };
-  recommendation: { id: string; title: string };
+  author: { id: string; name: string | null; username: string | null; email: string };
+  recommendation: { id: string; title: string; authorId: string };
+  forum: { ownerId: string; name: string; username: string | null };
 }
 
 interface AdminPanelProps {
@@ -66,12 +73,13 @@ export default function AdminPanel({
   totalComments,
   commentsLimit,
 }: AdminPanelProps) {
-  const [tab, setTab] = useState<"users" | "comments">("users");
+  const [tab, setTab] = useState<"users" | "forums" | "comments">("users");
   const [users, setUsers] = useState(initialUsers);
   const [comments, setComments] = useState(initialComments);
   const [commentsTotal, setCommentsTotal] = useState(totalComments);
   const [userQuery, setUserQuery] = useState("");
   const [userFilter, setUserFilter] = useState<"all" | "admins" | "banned">("all");
+  const [forumQuery, setForumQuery] = useState("");
   const [commentQuery, setCommentQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -139,7 +147,7 @@ export default function AdminPanel({
 
   async function changeRole(user: AdminUser, role: "ADMIN" | "USER") {
     const label = user.name || user.email;
-    if (role === "ADMIN" && !window.confirm(`¿Dar rol de administrador a ${label}? Podrá moderar todo el foro.`)) return;
+    if (role === "ADMIN" && !window.confirm(`¿Dar rol de administrador a ${label}? Podrá ver y moderar todos los foros.`)) return;
     const ok = await updateUser(user, { role });
     if (ok) {
       setNotice({ text: role === "ADMIN" ? `${label} ahora es admin.` : `${label} ya no es admin.`, type: "success" });
@@ -148,8 +156,11 @@ export default function AdminPanel({
 
   async function deleteUser(user: AdminUser) {
     const label = user.name || user.email;
+    const forumWarning = user.username
+      ? `\n\nTambién se borrará su foro completo (@${user.username}, ${plural(user.forumAnimes, "anime", "animes")}), con todo lo que otras personas publicaron ahí.\n\n`
+      : "";
     const confirmed = window.confirm(
-      `¿Eliminar la cuenta de ${label}?\n\nSe borrarán también ${plural(user.recommendations, "recomendación", "recomendaciones")}, ${plural(user.comments, "comentario", "comentarios")} y ${plural(user.votes, "voto", "votos")}. Esto no se puede deshacer.\n\nSi solo quieres que no entre, mejor usa "Suspender".`
+      `¿Eliminar la cuenta de ${label}?\n\nSe borrarán también ${plural(user.recommendations, "recomendación", "recomendaciones")}, ${plural(user.comments, "comentario", "comentarios")} y ${plural(user.votes, "voto", "votos")}.${forumWarning} Esto no se puede deshacer.\n\nSi solo quieres que no entre, mejor usa "Suspender".`
     );
     if (!confirmed) return;
 
@@ -162,8 +173,11 @@ export default function AdminPanel({
         return;
       }
       setUsers((prev) => prev.filter((u) => u.id !== user.id));
-      const removed = comments.filter((c) => c.author.id === user.id).length;
-      setComments((prev) => prev.filter((c) => c.author.id !== user.id));
+      // Con la cuenta se van sus comentarios, sus recomendaciones con su debate y todo su foro.
+      const isRemoved = (c: AdminComment) => 
+        c.author.id === user.id || c.forum.ownerId === user.id || c.recommendation.authorId === user.id;
+      const removed = comments.filter(isRemoved).length;
+      setComments((prev) => prev.filter((c) => !isRemoved(c)));
       setCommentsTotal((n) => Math.max(0, n - removed));
       setNotice({ text: `La cuenta de ${label} fue eliminada.`, type: "success" });
     } catch {
@@ -208,8 +222,19 @@ export default function AdminPanel({
     if (userFilter === "admins" && u.role !== "ADMIN") return false;
     if (userFilter === "banned" && !u.bannedAt) return false;
     if (!q) return true;
-    return u.email.toLowerCase().includes(q) || (u.name ?? "").toLowerCase().includes(q);
+    return [u.email, u.name ?? "", `@${u.username ?? ""}`].some((text) => text.toLowerCase().includes(q));
   });
+
+  const userIds = new Set(users.map((u) => u.id));
+  const forums = users
+    .filter((u) => u.username)
+    .map((u) => ({ ...u, members: u.members.filter((m) => userIds.has(m.id)) }));
+  const fq = forumQuery.trim().toLowerCase();
+  const visibleForums = forums.filter((f) =>
+    [`@${f.username}`, f.name ?? "", f.email, ...f.members.map((m) => m.name)].some((text) =>
+      text.toLowerCase().includes(fq)
+    )
+  );
 
   const cq = commentQuery.trim().toLowerCase();
   const visibleComments = comments.filter((c) => {
@@ -217,7 +242,9 @@ export default function AdminPanel({
     return (
       c.body.toLowerCase().includes(cq) ||
       (c.author.name ?? "").toLowerCase().includes(cq) ||
+      `@${c.author.username ?? ""}`.includes(cq) ||
       c.author.email.toLowerCase().includes(cq) ||
+      c.forum.name.toLowerCase().includes(cq) ||
       c.recommendation.title.toLowerCase().includes(cq)
     );
   });
@@ -231,12 +258,13 @@ export default function AdminPanel({
           <div>
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Panel de administración</h1>
             <p className="mt-2 text-sm sm:text-base text-fg-muted">
-              Gestiona las cuentas de la comunidad y modera los comentarios.
+              Gestiona las cuentas, entra a cualquier foro y modera los comentarios.
             </p>
           </div>
           <dl className="flex flex-wrap gap-3">
             {[
               { label: "Usuarios", value: users.length, color: "text-primary" },
+              { label: "Foros", value: forums.length, color: "text-success" },
               { label: "Suspendidos", value: bannedCount, color: "text-danger" },
               { label: "Comentarios", value: commentsTotal, color: "text-info" },
             ].map((stat) => (
@@ -254,6 +282,12 @@ export default function AdminPanel({
               Usuarios
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "users" ? "bg-brand text-white" : "bg-surface text-fg-subtle"}`}>
                 {users.length}
+              </span>
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "forums"} onClick={() => setTab("forums")} className="segmented-item">
+              Foros
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "forums" ? "bg-brand text-white" : "bg-surface text-fg-subtle"}`}>
+                {forums.length}
               </span>
             </button>
             <button type="button" role="tab" aria-selected={tab === "comments"} onClick={() => setTab("comments")} className="segmented-item">
@@ -282,7 +316,7 @@ export default function AdminPanel({
                   type="search"
                   value={userQuery}
                   onChange={(e) => setUserQuery(e.target.value)}
-                  placeholder="Buscar por nombre o correo..."
+                  placeholder="Buscar por nombre, usuario o correo..."
                   aria-label="Buscar usuarios"
                   className="field rounded-full py-2.5 pl-10 text-sm"
                 />
@@ -349,7 +383,7 @@ export default function AdminPanel({
                                 <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-white">ADMIN</span>
                               )}
                               {user.isOwner && (
-                                <span className="rounded-md border border-border px-1.5 py-px text-[10px] font-bold tracking-wide text-fg-muted">DUEÑO</span>
+                                <span className="rounded-md border border-border px-1.5 py-px text-[10px] font-bold tracking-wide text-fg-muted">PRINCIPAL</span>
                               )}
                               {isSelf && <span className="text-xs text-fg-subtle">(tú)</span>}
                               {user.bannedAt && (
@@ -369,7 +403,9 @@ export default function AdminPanel({
                               </button>
                             </div>
                           )}
-                          <p className="truncate text-sm text-fg-muted">{user.email}</p>
+                          <p className="truncate text-sm text-fg-muted">
+                            {user.username ? `@${user.username}` : "Sin nombre de usuario"} · {user.email}
+                          </p>
                           <p className="mt-1 text-xs text-fg-subtle">
                             Se unió el {formatDate(user.createdAt)} · {plural(user.recommendations, "recomendación", "recomendaciones")} ·{" "}
                             {plural(user.comments, "comentario", "comentarios")} · {plural(user.votes, "voto", "votos")}
@@ -416,6 +452,61 @@ export default function AdminPanel({
           </section>
         )}
 
+        {tab === "forums" && (
+          <section>
+            <div className="relative mb-4">
+              <input
+                type="search"
+                value={forumQuery}
+                onChange={(e) => setForumQuery(e.target.value)}
+                placeholder="Buscar por dueño o miembro..."
+                aria-label="Buscar foros"
+                className="field rounded-full py-2.5 pl-10 text-sm"
+              />
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-subtle">
+                <SearchIcon className="h-4 w-4" />
+              </span>
+            </div>
+
+            {visibleForums.length === 0 ? (
+              <div className="card p-10 text-center text-sm text-fg-muted">No hay foros que coincidan.</div>
+            ) : (
+              <ul className="card divide-y divide-border overflow-hidden">
+                {visibleForums.map((forum) => (
+                  <li key={forum.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <Avatar label={forum.username ?? "?"} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-bold">@{forum.username}</p>
+                        <p className="truncate text-sm text-fg-muted">
+                          {forum.name ? `${forum.name} · ` : ""}
+                          {forum.email}
+                        </p>
+                        <p className="mt-1 text-xs text-fg-subtle">
+                          {plural(forum.forumAnimes, "anime", "animes")} · {plural(forum.members.length, "miembro", "miembros")} ·
+                          cuenta creada el {formatDate(forum.createdAt)}
+                        </p>
+                        {forum.members.length > 0 && (
+                          <p className="mt-1 break-words text-xs text-fg-muted">
+                            Miembros: {forum.members.map((m) => m.name).join(", ")}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <Link
+                      href={`/foro/${forum.username}`}
+                      aria-label={`Entrar al foro de ${forum.username}`}
+                      className="btn btn-secondary min-h-9 px-3.5 py-1.5 text-xs"
+                    >
+                      Entrar
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
         {tab === "comments" && (
           <section>
             <div className="relative mb-4">
@@ -423,7 +514,7 @@ export default function AdminPanel({
                 type="search"
                 value={commentQuery}
                 onChange={(e) => setCommentQuery(e.target.value)}
-                placeholder="Buscar por texto, autor o anime..."
+                placeholder="Buscar por texto, autor, anime o foro..."
                 aria-label="Buscar comentarios"
                 className="field rounded-full py-2.5 pl-10 text-sm"
               />
@@ -441,7 +532,7 @@ export default function AdminPanel({
             ) : (
               <ul className="card divide-y divide-border overflow-hidden">
                 {visibleComments.map((comment) => {
-                  const authorLabel = comment.author.name || comment.author.email;
+                  const authorLabel = comment.author.username ? `@${comment.author.username}` : comment.author.name || comment.author.email;
                   return (
                     <li key={comment.id} className="flex gap-3 p-4 sm:p-5">
                       <Avatar label={authorLabel} size="sm" className="mt-0.5" />
@@ -452,7 +543,18 @@ export default function AdminPanel({
                           <Link href={`/anime/${comment.recommendation.id}`} className="font-semibold text-primary hover:underline">
                             {comment.recommendation.title}
                           </Link>
-                          <span className="text-xs text-fg-subtle">{formatDate(comment.createdAt)}</span>
+                          <span className="text-xs text-fg-subtle">
+                            foro de{" "}
+                            {comment.forum.username ? (
+                              <Link href={`/foro/${comment.forum.username}`} className="font-semibold hover:text-primary hover:underline">
+                                {comment.forum.name}
+                              </Link>
+                            ) : (
+                              comment.forum.name
+                            )}
+                            {" · "}
+                            {formatDate(comment.createdAt)}
+                          </span>
                           {comment.parentId && (
                             <span className="rounded-md border border-border px-1.5 py-px text-[10px] font-bold text-fg-muted">RESPUESTA</span>
                           )}

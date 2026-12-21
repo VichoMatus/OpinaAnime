@@ -10,3 +10,12 @@ export function safeRedirect(url: string, baseUrl: string): string {
   }
   return baseUrl;
 }
+
+/** Ruta interna segura (con query) a partir de un valor no confiable; "/" si apunta fuera del sitio. */
+export function safePath(value: unknown): string {
+  if (typeof value !== "string" || !value) return "/";
+  const base = "http://interno.invalid";
+  const { pathname, search } = new URL(safeRedirect(value, base));
+  // "/.//otro.com" se normaliza a "//otro.com", que el navegador leería como otro dominio.
+  return pathname.replace(/^\/+/, "/") + search;
+}

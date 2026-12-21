@@ -4,13 +4,15 @@ import { useState, useId } from "react";
 import Link from "next/link";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
+import ForumNav from "@/components/forum-nav";
+import InviteLink from "@/components/invite-link";
+import OwnAnimeForm, { type OwnAnime } from "@/components/own-anime-form";
 import AnimeSearch, { CatalogAnime } from "@/components/anime-search";
 import Avatar from "@/components/avatar";
 import TierList, { Tier } from "@/components/tier-list";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
 import { MessageSquareIcon, TrashIcon, ThumbsUpIcon, ThumbsDownIcon, SearchIcon } from "@/components/icons";
 import {
-  OWNER_NAME,
   RATIONALE_MAX,
   RATIONALE_MIN,
   STATUS_LABELS,
@@ -18,6 +20,7 @@ import {
   recommendationDeleteBlock,
   validateRationale,
 } from "@/lib/community";
+import type { ForumInfo, ForumLink } from "@/lib/forum";
 
 export type Role = "ADMIN" | "USER";
 
@@ -37,13 +40,13 @@ export interface ForumRecommendation {
   adminReview: string | null;
   tier: Tier | null;
   tierOrder?: number;
+  score: number | null;
   status: string;
   createdAt: string | Date;
   authorId: string;
   author: {
     id?: string;
-    name: string | null;
-    email: string;
+    name: string;
   };
   commentsCount: number;
   votesCount: number;
@@ -54,10 +57,11 @@ export interface ForumRecommendation {
 
 interface DashboardProps {
   user: UserSession;
+  forum: ForumInfo;
+  forums: ForumLink[];
+  /** Solo llega cuando el usuario es el dueño. */
+  inviteCode: string | null;
   initialRecommendations: ForumRecommendation[];
-  session?: {
-    user: UserSession;
-  };
 }
 
 const statusLabels: Record<string, string> = STATUS_LABELS;
@@ -78,17 +82,23 @@ const filterTabs = [
 
 export default function Dashboard({
   user,
+  forum,
+  forums,
+  inviteCode,
   initialRecommendations,
-  session: propSession,
 }: DashboardProps) {
-  const session = propSession ?? { user };
-  const isAdmin = session?.user?.role === "ADMIN";
+  const { isOwner, canModerate } = forum;
+  // Un admin del sitio puede ver el foro sin ser miembro, pero no recomendar en él.
+  const canRecommend = isOwner || forums.some((f) => f.username === forum.username);
   const rationaleId = useId();
   const sortSelectId = useId();
 
   const [items, setItems] = useState<ForumRecommendation[]>(initialRecommendations);
   const [activeTab, setActiveTab] = useState<"foro" | "viendo" | "tierlist">("foro");
-  const [statusFilter, setStatusFilter] = useState(RECOMMENDED_FILTER);
+  const [statusFilter, setStatusFilter] = useState(() =>
+    // Sin recomendaciones pendientes, mostrar todo en vez de una lista vacía.
+    initialRecommendations.some((i) => i.status === RECOMMENDED_FILTER) ? RECOMMENDED_FILTER : "ALL"
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"recientes" | "vistos" | "viendo" | "votados" | "comentados" | "tier">("votados");
 
@@ -109,7 +119,7 @@ export default function Dashboard({
     setFormError("");
   }
 
-  // Actualización rápida de categoría (status) y tier desde la tarjeta para el Admin
+  // Actualización rápida de categoría (status) y tier desde la tarjeta (dueño del foro)
   async function handleQuickUpdate(
     id: string,
     updates: { tier?: Tier | null; status?: string }
@@ -227,6 +237,7 @@ export default function Dashboard({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          forumId: forum.id,
           title: selectedAnime.title,
           imageUrl: selectedAnime.imageUrl,
           rationale: rationale.trim(),
@@ -249,13 +260,13 @@ export default function Dashboard({
         adminReview: null,
         tier: data.tier,
         tierOrder: 0,
+        score: null,
         status: data.status,
         createdAt: data.createdAt,
         authorId: user.id,
         author: {
           id: user.id,
-          name: user.name ?? null,
-          email: user.email ?? "",
+          name: user.name ?? "Tú",
         },
         commentsCount: 0,
         votesCount: 0,
@@ -272,9 +283,27 @@ export default function Dashboard({
     }
   }
 
+  function handleOwnAnimeAdded(anime: OwnAnime) {
+    setItems((prev) => [
+      {
+        ...anime,
+        rationale: "",
+        authorId: user.id,
+        author: { id: user.id, name: forum.name },
+        commentsCount: 0,
+        votesCount: 0,
+        hasVoted: false,
+      },
+      ...prev,
+    ]);
+    setStatusFilter(anime.status);
+    setActiveTab("foro");
+    handleResetSelection();
+  }
+
   async function handleDeleteRecommendation(id: string) {
-    const confirmMessage = isAdmin
-      ? "¿Estás seguro de eliminar este hilo como Administrador? Se borrarán todos los comentarios asociados."
+    const confirmMessage = canModerate
+      ? "¿Eliminar este anime del foro? Se borrará también todo su debate."
       : "¿Seguro que deseas eliminar tu recomendación?";
 
     if (!window.confirm(confirmMessage)) return;
@@ -314,8 +343,7 @@ export default function Dashboard({
     processedItems = processedItems.filter(
       (item) =>
         item.title.toLowerCase().includes(query) ||
-        item.author.name?.toLowerCase().includes(query) ||
-        item.author.email.toLowerCase().includes(query)
+        item.author.name.toLowerCase().includes(query)
     );
   }
 
@@ -372,7 +400,7 @@ export default function Dashboard({
   const tabs: { id: typeof activeTab; label: string; count?: number }[] = [
     { id: "foro", label: "Foro de Debate", count: items.length },
     { id: "viendo", label: "Viendo Actualmente", count: watchingItems.length || undefined },
-    { id: "tierlist", label: "Mi Tier List" },
+    { id: "tierlist", label: isOwner ? "Mi Tier List" : "Tier List" },
   ];
 
   return (
@@ -391,16 +419,16 @@ export default function Dashboard({
           <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-xs font-semibold text-fg-muted">
-                Comunidad privada · sin spoilers
+                {isOwner ? "Tu foro privado" : `Foro de ${forum.name}`} · sin spoilers
               </span>
               <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold text-fg tracking-tight leading-[1.1]">
-                {isAdmin
+                {isOwner
                   ? "¿Qué anime vas a ver después?"
-                  : `Recomiéndale algo a ${OWNER_NAME} y únete al debate`}
+                  : `Recomiéndale algo a ${forum.name} y únete al debate`}
               </h1>
               <p className="mt-3 text-sm sm:text-lg text-fg-muted max-w-xl">
-                {isAdmin
-                  ? "Revisa lo que te recomienda la comunidad, ordenado por los que tienen más me gusta."
+                {isOwner
+                  ? "Revisa lo que te recomiendan tus amigos, ordenado por los que tienen más me gusta."
                   : "Busca un anime, cuéntale por qué vale la pena verlo y dale me gusta a las recomendaciones que más te convenzan."}
               </p>
 
@@ -446,21 +474,31 @@ export default function Dashboard({
         {/* Layout de 2 columnas en desktop: Panel de recomendar + Feed principal */}
         <div className="grid gap-8 lg:grid-cols-[340px_1fr] items-start">
           {/* Columna Lateral: Recomendar un anime */}
-          <aside className="lg:sticky lg:top-24">
-            <div className="card p-5 sm:p-6 shadow-elevated">
+          <aside className="space-y-5">
+            {canRecommend && (
+            <div className="card relative z-10 p-5 sm:p-6 shadow-elevated">
               <div className="mb-4 flex items-start gap-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-fg tracking-tight leading-snug">
-                    {isAdmin ? "Agregar un anime" : `Recomiéndale un anime a ${OWNER_NAME}`}
+                    {isOwner ? "Agregar un anime" : `Recomiéndale un anime a ${forum.name}`}
                   </h2>
                   <p className="mt-1 text-sm text-fg-muted leading-relaxed">
-                    Busca cualquier serie en el catálogo. Revisaremos que no esté repetida antes de publicarla.
+                    {isOwner
+                      ? "Uno que ya viste, estás viendo o quieres ver. Los terminados van a tu Tier List."
+                      : "Busca cualquier serie en el catálogo. Revisaremos que no esté repetida antes de publicarla."}
                   </p>
                 </div>
               </div>
 
               {!selectedAnime ? (
-                <AnimeSearch onSelectAnime={handleSelectAnime} />
+                <AnimeSearch onSelectAnime={handleSelectAnime} forumId={forum.id} />
+              ) : isOwner ? (
+                <OwnAnimeForm
+                  key={selectedAnime.id}
+                  anime={selectedAnime}
+                  onAdded={handleOwnAnimeAdded}
+                  onCancel={handleResetSelection}
+                />
               ) : (
                 <form onSubmit={handleCreateRecommendation} className="form-stack">
                   <div className="rounded-2xl border border-border bg-surface-subtle p-3 flex gap-3.5 items-center">
@@ -536,14 +574,36 @@ export default function Dashboard({
                   </button>
                 </form>
               )}
+
+              {isOwner && !selectedAnime && (
+                <Link
+                  href="/bienvenida"
+                  className="mt-4 inline-block text-sm font-semibold text-primary underline-offset-2 hover:underline"
+                >
+                  Agregar varios seguidos
+                </Link>
+              )}
             </div>
+            )}
+
+            <ForumNav forums={forums} currentUsername={forum.username} />
+
+            {inviteCode && (
+              <div className="card p-5 sm:p-6">
+                <h2 className="text-lg font-extrabold leading-snug tracking-tight text-fg">Invitar a mi foro</h2>
+                <p className="mb-3 mt-1 text-sm leading-relaxed text-fg-muted">
+                  Quien abra este link entra a tu foro y puede recomendarte animes.
+                </p>
+                <InviteLink code={inviteCode} />
+              </div>
+            )}
           </aside>
 
           {/* Columna Derecha: Pestañas y Listado */}
           <section className="min-w-0">
             {/* Pestañas segmentadas */}
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-              <div role="tablist" aria-label="Secciones de la comunidad" className="segmented">
+              <div role="tablist" aria-label="Secciones del foro" className="segmented">
                 {tabs.map((tab) => (
                   <button
                     key={tab.id}
@@ -695,17 +755,21 @@ export default function Dashboard({
                 {processedItems.length === 0 ? (
                   <div className="card p-10 text-center">
                     <p className="text-base font-bold text-fg">
-                      {searchQuery
+                      {items.length === 0 && isOwner
+                        ? "Tu foro está listo, pero aún está vacío."
+                        : searchQuery
                         ? `No encontramos ningún anime que coincida con "${searchQuery}".`
                         : isRecommendedView
                           ? "Aún no hay recomendaciones nuevas."
                           : "Aún no hay animes en esta categoría."}
                     </p>
                     <p className="mt-1.5 text-sm text-fg-muted">
-                      {searchQuery
+                      {items.length === 0 && isOwner
+                        ? "Agrega los animes que ya viste o comparte tu link para que tus amigos te recomienden."
+                        : searchQuery
                         ? "Prueba buscando con otras palabras o limpia el filtro para ver todas las recomendaciones."
-                        : isRecommendedView && !isAdmin
-                          ? `¡Sé el primero en recomendarle algo a ${OWNER_NAME} con el buscador!`
+                        : isRecommendedView && !isOwner
+                          ? `¡Sé el primero en recomendarle algo a ${forum.name} con el buscador!`
                           : "Cuando haya animes aquí, los verás en esta lista."}
                     </p>
                     {(searchQuery || statusFilter !== "ALL") && items.length > 0 && (
@@ -726,9 +790,9 @@ export default function Dashboard({
                     {processedItems.map((item) => {
                       const isAuthor = item.authorId === user.id;
                       const canDelete =
-                        isAdmin ||
+                        canModerate ||
                         (isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: item.commentsCount }));
-                      const authorLabel = item.author.name || item.author.email;
+                      const authorLabel = item.author.name;
 
                       return (
                         <article
@@ -763,9 +827,11 @@ export default function Dashboard({
                               ) : (
                                 <span />
                               )}
-                              {item.adminReview && (
+                              {(item.score !== null || item.adminReview) && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-overlay-strong px-2.5 py-1 text-[11px] font-semibold text-tier-fg backdrop-blur-md">
-                                  Reseña final
+                                  {[item.score !== null && `${item.score}/10`, item.adminReview && "Reseña"]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                                 </span>
                               )}
                             </div>
@@ -793,10 +859,10 @@ export default function Dashboard({
                             </div>
 
                             <p className="mt-3 text-sm leading-relaxed text-fg-muted line-clamp-3">
-                              {item.rationale}
+                              {item.rationale || item.adminReview || `Agregado por ${authorLabel}.`}
                             </p>
 
-                            {isAdmin && (
+                            {isOwner && (
                               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                                 <select
                                   aria-label={`Asignar Tier a ${item.title}`}
@@ -935,7 +1001,7 @@ export default function Dashboard({
                     {/* Serie destacada: la primera en curso */}
                     {(() => {
                       const spotlight = watchingItems[0];
-                      const authorLabel = spotlight.author.name || spotlight.author.email;
+                      const authorLabel = spotlight.author.name;
                       return (
                         <article className="card relative overflow-hidden" aria-labelledby={`viendo-${spotlight.id}`}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -977,7 +1043,7 @@ export default function Dashboard({
                               <div className="mt-2.5 flex min-w-0 items-center gap-2 text-xs text-fg-muted">
                                 <Avatar label={authorLabel} size="sm" />
                                 <span className="min-w-0 truncate">
-                                  Lo recomendó <span className="font-semibold text-fg">{authorLabel}</span>
+                                  {spotlight.authorId === forum.id ? "Lo agregó" : "Lo recomendó"} <span className="font-semibold text-fg">{authorLabel}</span>
                                 </span>
                               </div>
                             </div>
@@ -1016,7 +1082,7 @@ export default function Dashboard({
                         <h3 className="mb-3 text-sm font-bold text-fg-muted">También en curso</h3>
                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
                           {watchingItems.slice(1).map((item) => {
-                            const authorLabel = item.author.name || item.author.email;
+                            const authorLabel = item.author.name;
                             return (
                               <Link
                                 key={item.id}
@@ -1077,11 +1143,11 @@ export default function Dashboard({
               </div>
             )}
 
-            {/* PESTAÑA 3: Mi Tier List */}
+            {/* PESTAÑA 3: Tier List */}
             {activeTab === "tierlist" && (
               <TierList
                 recommendations={items}
-                currentUser={user}
+                canEdit={isOwner}
                 onReorder={(updatedList) => {
                   setItems((prev) =>
                     prev.map((item) => {

@@ -25,10 +25,14 @@ export type JikanAnime = CatalogAnime;
 
 interface AnimeSearchProps {
   onSelectAnime: (anime: CatalogAnime) => void;
+  /** Foro donde se comprueba si ya está (por defecto, el propio). */
+  forumId?: string;
+  /** Si se pasa, avisa del repetido en vez de ir a su debate. */
+  onDuplicate?: (existing: { id: string; title: string }) => void;
   disabled?: boolean;
 }
 
-export default function AnimeSearch({ onSelectAnime, disabled = false }: AnimeSearchProps) {
+export default function AnimeSearch({ onSelectAnime, forumId, onDuplicate, disabled = false }: AnimeSearchProps) {
   const router = useRouter();
   const inputId = useId();
   const [query, setQuery] = useState("");
@@ -121,11 +125,18 @@ export default function AnimeSearch({ onSelectAnime, disabled = false }: AnimeSe
       const checkParams = new URLSearchParams();
       if (anime.mal_id) checkParams.set("mal_id", String(anime.mal_id));
       checkParams.set("title", anime.title);
+      if (forumId) checkParams.set("forumId", forumId);
 
       const res = await fetch(`/api/recommendations/check?${checkParams.toString()}`);
+      if (!res.ok) throw new Error();
       const data = await res.json();
 
       if (data.exists && data.recommendationId) {
+        if (onDuplicate) {
+          onDuplicate({ id: data.recommendationId, title: data.title });
+          setQuery("");
+          return;
+        }
         setRedirectNotice(`¡"${anime.title}" ya está en el foro! Llevándote a su debate...`);
         setTimeout(() => {
           router.push(`/anime/${data.recommendationId}?notice=already_exists`);

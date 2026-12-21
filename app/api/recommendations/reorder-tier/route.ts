@@ -1,67 +1,45 @@
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
-import { NextResponse } from "next/server";
+import { isTier, type Tier } from "@/lib/tier-styles";
 
-const ADMIN_EMAILS = [
-  process.env.ADMIN_EMAIL?.trim().toLowerCase(),
-  "vicentematus.games@gmail.com",
-  "vmatus2024@alu.uct.cl",
-].filter(Boolean) as string[];
-
+/** Guarda el orden de la Tier List propia. */
 export async function POST(request: Request) {
   const session = await getActiveSession();
-  const userEmail = session?.user?.email?.toLowerCase();
-  const isAdmin =
-    session?.user?.role === "ADMIN" ||
-    (userEmail && ADMIN_EMAILS.includes(userEmail));
+  if (!session) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
 
-  if (!session?.user?.id || !isAdmin) {
+  const body = await request.json().catch(() => null);
+  const items: unknown = body?.items;
+  if (!Array.isArray(items)) {
+    return NextResponse.json({ error: "Se requiere un array de items con id, tier y tierOrder." }, { status: 400 });
+  }
+
+  const changes: { id: string; tier: Tier | null; tierOrder: number }[] = [];
+  for (const item of items) {
+    const tier = item?.tier || null;
+    if (typeof item?.id !== "string" || (tier !== null && !isTier(tier))) {
+      return NextResponse.json({ error: "Tier no válido." }, { status: 400 });
+    }
+    changes.push({ id: item.id, tier, tierOrder: Number.isInteger(item.tierOrder) ? item.tierOrder : 0 });
+  }
+
+  const owned = await prisma.recommendation.count({
+    where: { id: { in: changes.map((c) => c.id) }, ownerId: session.user.id },
+  });
+  if (owned !== changes.length) {
     return NextResponse.json(
-      { error: "Solo el administrador puede reordenar la Tier List." },
+      { error: "No se guardó el orden: algún anime ya no está en tu foro. Recarga la página." },
       { status: 403 }
     );
   }
 
-  try {
-    const body = await request.json();
-    const { items } = body;
-
-    if (!Array.isArray(items)) {
-      return NextResponse.json(
-        { error: "Se requiere un array de items con id, tier y tierOrder." },
-        { status: 400 }
-      );
-    }
-
-    const validTiers = ["S", "A", "B", "C", "D", "E", null];
-
-    await prisma.$transaction(
-      items.map((item: { id: string; tier: string | null; tierOrder: number }) => {
-        const rawTier =
-          item.tier === "" || item.tier === "null" || item.tier === undefined
-            ? null
-            : item.tier;
-
-        if (!validTiers.includes(rawTier)) {
-          throw new Error("Tier no válido.");
-        }
-
-        return prisma.recommendation.update({
-          where: { id: item.id },
-          data: {
-            tier: rawTier as "S" | "A" | "B" | "C" | "D" | "E" | null,
-            tierOrder: typeof item.tierOrder === "number" ? item.tierOrder : 0,
-          },
-        });
+  await prisma.$transaction(
+    changes.map(({ id, tier, tierOrder }) =>
+      prisma.recommendation.updateMany({
+        where: { id, ownerId: session.user.id },
+        data: { tier, tierOrder },
       })
-    );
-
-    return NextResponse.json({ success: true, count: items.length });
-  } catch (error: unknown) {
-    console.error("Error al reordenar tiers:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Error al guardar el nuevo orden." },
-      { status: 500 }
-    );
-  }
+    )
+  );
+  return NextResponse.json({ success: true, count: changes.length });
 }

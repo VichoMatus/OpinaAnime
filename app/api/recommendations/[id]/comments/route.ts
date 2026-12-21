@@ -1,19 +1,17 @@
 import { prisma } from "@/lib/prisma";
 import { COMMENT_MAX } from "@/lib/community";
+import { publicUserSelect, requireRecommendation, toPublicUser } from "@/lib/forum";
 import { isAllowedGifUrl } from "@/lib/gifs";
-import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getActiveSession();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
-  }
-
   const { id } = await params;
+  const access = await requireRecommendation(id);
+  if (access.error) return access.error;
+
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -39,19 +37,6 @@ export async function POST(
     );
   }
 
-  // Verificar que la recomendación existe
-  const exists = await prisma.recommendation.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-
-  if (!exists) {
-    return NextResponse.json(
-      { error: "La recomendación a comentar no existe." },
-      { status: 404 }
-    );
-  }
-
   // Las respuestas se agrupan bajo el comentario principal (un solo nivel).
   let parentId: string | null = null;
   if (rawParentId) {
@@ -72,16 +57,14 @@ export async function POST(
     data: {
       body: text,
       gifUrl,
-      authorId: session.user.id,
+      authorId: access.user.id,
       recommendationId: id,
       parentId,
     },
     include: {
-      author: {
-        select: { id: true, name: true, email: true, role: true },
-      },
+      author: { select: publicUserSelect },
     },
   });
 
-  return NextResponse.json(comment, { status: 201 });
+  return NextResponse.json({ ...comment, author: toPublicUser(comment.author) }, { status: 201 });
 }

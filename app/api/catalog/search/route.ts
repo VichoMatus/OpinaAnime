@@ -1,9 +1,13 @@
 import { prisma } from "@/lib/prisma";
+import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if (!(await getActiveSession())) {
+    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim() || "";
 

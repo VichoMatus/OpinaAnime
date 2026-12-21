@@ -17,6 +17,8 @@ import {
 } from "@/lib/community";
 import Avatar from "@/components/avatar";
 import GifPicker from "@/components/gif-picker";
+import { ScoreSelect } from "@/components/own-anime-form";
+import type { ForumInfo } from "@/lib/forum";
 import type { GifResult } from "@/lib/gifs";
 
 export type Role = "ADMIN" | "USER";
@@ -37,12 +39,7 @@ export interface CommentItem {
   parentId?: string | null;
   /** true si este comentario justifica un "No me gusta". */
   isDislike?: boolean;
-  author: {
-    id: string;
-    name: string | null;
-    email: string;
-    role: Role;
-  };
+  author: { id: string; name: string };
 }
 
 export interface RecommendationDetail {
@@ -53,15 +50,11 @@ export interface RecommendationDetail {
   rationale: string;
   adminReview: string | null;
   tier: "S" | "A" | "B" | "C" | "D" | "E" | null;
+  score: number | null;
   status: string;
   createdAt: string | Date;
   authorId: string;
-  author: {
-    id: string;
-    name: string | null;
-    email: string;
-    role: Role;
-  };
+  author: { id: string; name: string };
   comments: CommentItem[];
   votesCount: number;
   hasVoted: boolean;
@@ -70,6 +63,7 @@ export interface RecommendationDetail {
 }
 
 interface AnimeThreadProps {
+  forum: ForumInfo;
   recommendation: RecommendationDetail;
   currentUser: UserSession;
   notice?: string;
@@ -113,6 +107,7 @@ function GifAttachment({ gif, onRemove }: { gif: GifResult; onRemove: () => void
 }
 
 export default function AnimeThread({
+  forum,
   recommendation: initialData,
   currentUser,
   notice,
@@ -122,6 +117,7 @@ export default function AnimeThread({
   const commentTextareaId = useId();
   const adminTierId = useId();
   const adminStatusId = useId();
+  const adminScoreId = useId();
   const adminReviewId = useId();
   const dislikeTextareaId = useId();
   const dislikeHintId = useId();
@@ -140,6 +136,7 @@ export default function AnimeThread({
   const [replyGif, setReplyGif] = useState<GifResult | null>(null);
 
   const [adminTier, setAdminTier] = useState<string>(initialData.tier ?? "");
+  const [adminScore, setAdminScore] = useState<string>(initialData.score ? String(initialData.score) : "");
   const [adminStatus, setAdminStatus] = useState<string>(initialData.status);
   const [adminReviewText, setAdminReviewText] = useState<string>(initialData.adminReview ?? "");
   const [adminSaving, setAdminSaving] = useState(false);
@@ -160,16 +157,25 @@ export default function AnimeThread({
     textarea?.focus({ preventScroll: true });
   }, [dislikeOpen]);
 
-  const isAdmin = currentUser.role === "ADMIN";
+  const { isOwner, canModerate } = forum;
+  const forumHref = isOwner ? "/" : `/foro/${forum.username}`;
+  // Lo agregó el propio dueño: no hay recomendación que responder.
+  const isOwnAnime = item.authorId === forum.id;
+  const reviewRequired = adminStatus === "COMPLETED" && !isOwnAnime;
   const isAuthor = item.authorId === currentUser.id;
   const canDeleteRecommendation =
-    isAdmin || (isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: comments.length }));
-  const threadLocked = !isAdmin && Boolean(commentDeleteBlock(item.status));
+    canModerate || (isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: comments.length }));
+  const threadLocked = !canModerate && Boolean(commentDeleteBlock(item.status));
 
   // Actualización rápida directa de Tier o Estado
   async function handleQuickUpdate(updates: { tier?: "S" | "A" | "B" | "C" | "D" | "E" | null; status?: string }) {
     const prevTier = item.tier;
     const prevStatus = item.status;
+    const revert = () => {
+      setItem((prev) => ({ ...prev, tier: prevTier, status: prevStatus }));
+      setAdminTier(prevTier ?? "");
+      setAdminStatus(prevStatus);
+    };
     setThreadError("");
 
     setItem((prev) => ({ ...prev, ...updates }));
@@ -186,11 +192,11 @@ export default function AnimeThread({
       if (!res.ok) {
         const errorData = await res.json();
         setThreadError(errorData.error || "No se pudo actualizar el estado del anime.");
-        setItem((prev) => ({ ...prev, tier: prevTier, status: prevStatus }));
+        revert();
       }
     } catch {
       setThreadError("Error de conexión al actualizar el anime.");
-      setItem((prev) => ({ ...prev, tier: prevTier, status: prevStatus }));
+      revert();
     }
   }
 
@@ -316,6 +322,7 @@ export default function AnimeThread({
         body: JSON.stringify({
           tier: adminTier || null,
           status: adminStatus,
+          score: adminScore ? Number(adminScore) : null,
           adminReview: adminReviewText.trim() || null,
         }),
       });
@@ -330,10 +337,11 @@ export default function AnimeThread({
         ...prev,
         tier: updated.tier,
         status: updated.status,
+        score: updated.score,
         adminReview: updated.adminReview,
       }));
       setAdminMessage({
-        text: "Reseña final, tier y estado guardados correctamente.",
+        text: "Reseña, nota, tier y estado guardados correctamente.",
         type: "success",
       });
       setTimeout(() => setAdminMessage(null), 4000);
@@ -348,8 +356,8 @@ export default function AnimeThread({
   }
 
   async function handleDeleteRecommendation() {
-    const confirmText = isAdmin
-      ? "¿Estás seguro de eliminar este hilo como Administrador? Se borrará todo el hilo y sus comentarios."
+    const confirmText = canModerate
+      ? "¿Eliminar este anime del foro? Se borrará también todo su debate."
       : "¿Estás seguro de que deseas eliminar tu recomendación?";
 
     if (!window.confirm(confirmText)) return;
@@ -366,7 +374,7 @@ export default function AnimeThread({
         return;
       }
 
-      router.push("/");
+      router.push(forumHref);
       router.refresh();
     } catch {
       setThreadError("Error de conexión al intentar eliminar la recomendación.");
@@ -491,9 +499,9 @@ export default function AnimeThread({
 
   function renderComment(comment: CommentItem, isReply: boolean) {
     const isCommentAuthor = comment.authorId === currentUser.id;
-    const canDelete = isAdmin || (isCommentAuthor && !threadLocked);
+    const canDelete = canModerate || (isCommentAuthor && !threadLocked);
     const threadId = comment.parentId ?? comment.id;
-    const authorLabel = comment.author.name || comment.author.email;
+    const authorLabel = comment.author.name;
 
     return (
       <article className="group/msg relative flex gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-surface-subtle/70 sm:px-4">
@@ -502,9 +510,9 @@ export default function AnimeThread({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-bold text-fg">{authorLabel}</span>
-            {comment.author.role === "ADMIN" && (
+            {comment.author.id === forum.id && (
               <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-white">
-                ADMIN
+                DUEÑO
               </span>
             )}
             {comment.isDislike && (
@@ -576,7 +584,7 @@ export default function AnimeThread({
   return (
     <div className="min-h-screen text-fg flex flex-col">
       {/* Header compartido con botón Volver al foro */}
-      <SiteHeader user={currentUser} showBackToForum />
+      <SiteHeader user={currentUser} showBackToForum backHref={forumHref} />
 
       {/* Hero con fondo difuminado de la portada */}
       <section className="relative overflow-hidden border-b border-border">
@@ -608,7 +616,7 @@ export default function AnimeThread({
 
           <div className="flex min-w-0 flex-col justify-end">
             <div className="flex flex-wrap items-center gap-2">
-              {!isAdmin && (
+              {!isOwner && (
                 <>
                   {tierBadge}
                   <span
@@ -618,7 +626,7 @@ export default function AnimeThread({
                   </span>
                 </>
               )}
-              {isAdmin && (
+              {isOwner && (
                 <>
                   <select
                     aria-label={`Cambiar Tier de ${item.title}`}
@@ -656,6 +664,11 @@ export default function AnimeThread({
                   </select>
                 </>
               )}
+              {item.score !== null && (
+                <span className="inline-flex items-center rounded-full border border-border-strong bg-surface px-3 py-1.5 text-xs font-bold text-fg">
+                  Nota {item.score}/10
+                </span>
+              )}
             </div>
 
             <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-fg leading-[1.1]">
@@ -663,10 +676,10 @@ export default function AnimeThread({
             </h1>
 
             <div className="mt-3 flex items-center gap-2.5 text-sm text-fg-muted">
-              <Avatar label={item.author.name || item.author.email} size="sm" />
+              <Avatar label={item.author.name} size="sm" />
               <p>
-                Recomendado por{" "}
-                <span className="font-semibold text-fg">{item.author.name || item.author.email}</span>{" "}
+                {isOwnAnime ? "Agregado por" : "Recomendado por"}{" "}
+                <span className="font-semibold text-fg">{item.author.name}</span>{" "}
                 el {new Date(item.createdAt).toLocaleDateString("es-ES")}
               </p>
             </div>
@@ -798,7 +811,7 @@ export default function AnimeThread({
           <div role="status" className="form-notice mb-6 flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-bold text-fg">
-                ¡Este anime ya estaba en la comunidad!
+                ¡Este anime ya estaba en el foro!
               </p>
               <p className="text-xs sm:text-sm text-fg-muted mt-0.5">
                 Te trajimos directamente a su hilo para que puedas votar o dejar tu opinión.
@@ -820,16 +833,18 @@ export default function AnimeThread({
           </div>
         )}
 
-        <div className="grid gap-5 md:grid-cols-2">
-          {/* Fundamento original */}
-          <article className={`card p-5 sm:p-6 ${item.adminReview ? "" : "md:col-span-2"}`}>
+        <div className={`grid gap-5 ${item.adminReview && item.rationale ? "md:grid-cols-2" : ""}`}>
+          {/* Fundamento original (los animes agregados por el dueño no llevan) */}
+          {item.rationale && (
+          <article className="card p-5 sm:p-6">
             <h2 className="text-xs uppercase tracking-wider text-fg-muted font-bold">
-              ¿Por qué lo recomienda {item.author.name || "este miembro"}?
+              ¿Por qué lo recomienda {item.author.name}?
             </h2>
             <p className="mt-3 text-fg text-base leading-relaxed whitespace-pre-wrap">
               {item.rationale}
             </p>
           </article>
+          )}
 
           {/* Reseña final */}
           {item.adminReview && (
@@ -857,16 +872,16 @@ export default function AnimeThread({
         </div>
 
         {/* Panel de Reseña final y Moderación */}
-        {isAdmin && (
+        {isOwner && (
           <details className="card mt-5 group/admin">
             <summary className="flex cursor-pointer list-none items-center justify-between p-5 sm:p-6 text-base font-extrabold text-fg">
-              Editar reseña final y estado
+              Editar reseña, nota y estado
               <span className="text-xs font-semibold text-fg-subtle group-open/admin:hidden">Mostrar</span>
               <span className="hidden text-xs font-semibold text-fg-subtle group-open/admin:inline">Ocultar</span>
             </summary>
 
             <form onSubmit={handleAdminSave} className="form-stack border-t border-border p-5 sm:p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="form-field">
                   <label htmlFor={adminTierId} className="form-label">
                     Asignar Tier
@@ -904,6 +919,13 @@ export default function AnimeThread({
                     <option value="DROPPED">Descartado</option>
                   </select>
                 </div>
+
+                <div className="form-field">
+                  <label htmlFor={adminScoreId} className="form-label">
+                    Nota
+                  </label>
+                  <ScoreSelect id={adminScoreId} value={adminScore} onChange={setAdminScore} />
+                </div>
               </div>
 
               <div className="form-field">
@@ -913,11 +935,11 @@ export default function AnimeThread({
                 <textarea
                   id={adminReviewId}
                   rows={3}
-                  required={adminStatus === "COMPLETED"}
+                  required={reviewRequired}
                   value={adminReviewText}
                   onChange={(e) => setAdminReviewText(e.target.value)}
                   placeholder={
-                    adminStatus === "COMPLETED"
+                    reviewRequired
                       ? "Escribe tu reseña final antes de marcar el anime como Terminado (obligatorio)..."
                       : "Comparte tu reseña final y conclusión sobre la serie..."
                   }
@@ -991,7 +1013,7 @@ export default function AnimeThread({
                               className="space-y-2 px-3 py-2"
                             >
                               <label htmlFor={`reply-${comment.id}`} className="text-xs font-semibold text-fg-muted">
-                                Responder a {comment.author.name || comment.author.email}
+                                Responder a {comment.author.name}
                               </label>
                               {replyGif && <GifAttachment gif={replyGif} onRemove={() => setReplyGif(null)} />}
                               <div className="flex items-end gap-2 rounded-2xl border border-border-strong bg-surface p-1.5 focus-within:border-primary">

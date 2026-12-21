@@ -23,7 +23,7 @@ test.beforeAll(async () => {
   const { PrismaClient } = await import("@prisma/client");
   const prisma = new PrismaClient();
   try {
-    const rec = await prisma.recommendation.findUnique({ where: { mal_id: DETAIL_MAL_ID }, select: { id: true } });
+    const rec = await prisma.recommendation.findFirst({ where: { mal_id: DETAIL_MAL_ID, owner: { username: "tester" } }, select: { id: true } });
     if (!rec) throw new Error("No hay datos sembrados: ejecuta `npm run db:seed:e2e`.");
     detailId = rec.id;
   } finally {

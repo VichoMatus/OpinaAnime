@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { requireRecommendation } from "@/lib/forum";
 import { getReactionState } from "@/lib/reactions";
-import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 
 /**
@@ -11,26 +11,10 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getActiveSession();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
-  }
-
   const { id: recommendationId } = await params;
-  const userId = session.user.id;
-
-  // Verificar que la recomendación exista
-  const recommendation = await prisma.recommendation.findUnique({
-    where: { id: recommendationId },
-    select: { id: true },
-  });
-
-  if (!recommendation) {
-    return NextResponse.json(
-      { error: "Recomendación no encontrada." },
-      { status: 404 }
-    );
-  }
+  const access = await requireRecommendation(recommendationId);
+  if (access.error) return access.error;
+  const userId = access.user.id;
 
   const existingVote = await prisma.vote.findUnique({
     where: { userId_recommendationId: { userId, recommendationId } },

@@ -1,7 +1,31 @@
 // Configuración compartida de la comunidad (cliente y servidor).
 
-/** Nombre del dueño del foro, al que la comunidad le recomienda animes. */
-export const OWNER_NAME = "Vicente Matus";
+/** Nombre de usuario: es lo único que ven los demás y la URL del foro. */
+export const USERNAME_MIN = 3;
+export const USERNAME_MAX = 20;
+
+export function normalizeUsername(value: unknown): string {
+  return typeof value === "string" ? value.trim().replace(/^@/, "").toLowerCase() : "";
+}
+
+/** Valida un nombre de usuario ya normalizado; devuelve un mensaje de error o null. */
+export function validateUsername(username: string): string | null {
+  if (username.length < USERNAME_MIN || username.length > USERNAME_MAX) {
+    return `El nombre de usuario debe tener entre ${USERNAME_MIN} y ${USERNAME_MAX} caracteres.`;
+  }
+  if (!/^[a-z0-9_]+$/.test(username)) return "Usa solo letras sin tilde, números y guion bajo.";
+  return null;
+}
+
+/** Nombre que ven los demás. Nunca el correo. */
+export function publicName(user: { username: string | null; name: string | null }): string {
+  return user.username || user.name || "Usuario";
+}
+
+/** Nota del dueño del foro para un anime: entero de 1 a 10. */
+export function isValidScore(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 10;
+}
 
 /** Largo mínimo y máximo del fundamento de una recomendación. */
 export const RATIONALE_MIN = 60;

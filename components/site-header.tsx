@@ -18,9 +18,11 @@ export interface HeaderUser {
 interface SiteHeaderProps {
   user: HeaderUser;
   showBackToForum?: boolean;
+  /** Foro al que vuelve el botón (por defecto, el propio). */
+  backHref?: string;
 }
 
-export default function SiteHeader({ user, showBackToForum = false }: SiteHeaderProps) {
+export default function SiteHeader({ user, showBackToForum = false, backHref = "/" }: SiteHeaderProps) {
   const isAdmin = user.role === "ADMIN";
   const [syncingCatalog, setSyncingCatalog] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
@@ -67,7 +69,7 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           {showBackToForum && (
             <Link
-              href="/"
+              href={backHref}
               className="btn btn-secondary min-h-9 px-3 py-1.5 text-xs sm:text-sm shrink-0"
             >
               <ArrowLeftIcon className="h-4 w-4" />
@@ -90,7 +92,7 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
                 OpinaAnime
               </span>
               <span className="hidden text-xs text-fg-muted sm:block">
-                Comunidad entre amigos
+                Foros entre amigos
               </span>
             </div>
           </Link>
@@ -136,6 +138,10 @@ export default function SiteHeader({ user, showBackToForum = false }: SiteHeader
                 ADMIN
               </span>
             )}
+          </Link>
+
+          <Link href="/ajustes" className="btn btn-ghost min-h-9 px-3 py-1.5 text-xs sm:text-sm">
+            Ajustes
           </Link>
 
           <button

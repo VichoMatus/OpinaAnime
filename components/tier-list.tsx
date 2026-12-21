@@ -22,23 +22,16 @@ export interface TierRecommendation {
   adminReview?: string | null;
 }
 
-export interface UserSession {
-  id: string;
-  role: "ADMIN" | "USER";
-  name?: string | null;
-  email?: string | null;
-}
-
 interface TierListProps {
   recommendations: TierRecommendation[];
-  currentUser: UserSession;
-  onUpdateTier?: (id: string, newTier: Tier | null) => void;
+  /** Solo el dueño del foro puede ordenar. */
+  canEdit: boolean;
   onReorder?: (updatedList: TierRecommendation[]) => void;
 }
 
 export default function TierList({
   recommendations,
-  currentUser,
+  canEdit,
   onReorder,
 }: TierListProps) {
   const [items, setItems] = useState<TierRecommendation[]>(recommendations);
@@ -52,8 +45,6 @@ export default function TierList({
   useEffect(() => {
     setItems(recommendations);
   }, [recommendations]);
-
-  const isAdmin = currentUser.role === "ADMIN";
 
   // Obtener items ordenados de un tier específico (de izquierda a derecha por tierOrder)
   function getTierItems(tierName: Tier): TierRecommendation[] {
@@ -268,7 +259,7 @@ export default function TierList({
   );
 
   // Si no está montado (SSR en Next.js) o es usuario normal, se muestra la vista estática ordenada
-  if (!mounted || !isAdmin) {
+  if (!mounted || !canEdit) {
     return (
       <div className="w-full space-y-4 font-sans">
         <div className="card flex flex-col gap-3 p-4 sm:p-5">
@@ -326,7 +317,7 @@ export default function TierList({
     );
   }
 
-  // Vista de ADMIN con Drag and Drop (@hello-pangea/dnd) con soporte de reordenamiento
+  // Vista del dueño con Drag and Drop (@hello-pangea/dnd) con soporte de reordenamiento
   return (
     <div className="w-full space-y-4 font-sans">
       <div className="card flex flex-col gap-3 p-4 sm:p-5">
@@ -336,7 +327,7 @@ export default function TierList({
               Clasificación de animes terminados
             </h2>
             <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
-              Modo administrador
+              Modo edición
             </span>
           </div>
           <span className="text-xs font-semibold text-fg-muted">
@@ -430,7 +421,7 @@ export default function TierList({
           })}
         </div>
 
-        {/* Banco de Series Terminadas (Solo Admin) */}
+        {/* Banco de Series Terminadas (solo el dueño) */}
         <section className="card mt-6 p-4 sm:p-6" aria-labelledby="tier-bank-title">
           <div className="mb-4 flex flex-col gap-1">
             <h3 id="tier-bank-title" className="flex items-center gap-2 text-base font-bold text-fg">
@@ -548,7 +539,7 @@ function PosterFace({ item, rank }: { item: TierRecommendation; rank?: number })
   );
 }
 
-/** En modo admin, la portada es el asa de arrastre; este enlace abre el debate al tocarla. */
+/** En modo edición, la portada es el asa de arrastre; este enlace abre el debate al tocarla. */
 function DebateOverlay({ id, title, isDragging }: { id: string; title: string; isDragging: boolean }) {
   return (
     <Link

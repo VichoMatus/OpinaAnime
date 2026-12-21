@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { RATIONALE_MAX, RATIONALE_MIN, isAnimeStatus, validateRationale } from "@/lib/community";
+import {
+  RATIONALE_MAX,
+  RATIONALE_MIN,
+  isAnimeStatus,
+  isValidScore,
+  normalizeUsername,
+  publicName,
+  validateRationale,
+  validateUsername,
+} from "@/lib/community";
 
 describe("validateRationale", () => {
   it("rechaza motivos cortos e indica cuántos caracteres lleva", () => {
@@ -79,5 +88,24 @@ describe("applyReaction (me gusta y No me gusta son excluyentes)", () => {
   it("quitar el No me gusta deja el me gusta como estaba", async () => {
     const { applyReaction } = await import("@/lib/community");
     expect(applyReaction({ hasVoted: false, hasDisliked: true }, "removeDislike")).toEqual({ hasVoted: false, hasDisliked: false });
+  });
+});
+
+describe("nombre de usuario y nota", () => {
+  it("normaliza mayúsculas, espacios y la arroba", () => {
+    expect(normalizeUsername("  @Vicente_1 ")).toBe("vicente_1");
+    expect(normalizeUsername(undefined)).toBe("");
+  });
+  it("acepta solo letras sin tilde, números y guion bajo, de 3 a 20", () => {
+    expect(validateUsername("vicente_1")).toBeNull();
+    for (const bad of ["ab", "a".repeat(21), "josé", "a/b/c", "con espacio"]) expect(validateUsername(bad)).not.toBeNull();
+  });
+  it("el nombre público nunca es el correo", () => {
+    expect(publicName({ username: "vice", name: "Vicente" })).toBe("vice");
+    expect(publicName({ username: null, name: null })).toBe("Usuario");
+  });
+  it("la nota es un entero del 1 al 10", () => {
+    expect([1, 10].every(isValidScore)).toBe(true);
+    expect([0, 11, 7.5, "8", null].some(isValidScore)).toBe(false);
   });
 });

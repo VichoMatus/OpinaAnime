@@ -38,7 +38,7 @@ test("el acceso de prueba inicia y cierra sesión, y permite ver la contraseña"
   await page.getByRole("button", { name: /cerrar sesión/i }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Crea tu propio foro de anime" })).toBeVisible();
 });
 
 test("signout devuelve una URL del mismo origen para un callbackUrl con barras normalizadas", async ({ request, baseURL }) => {
@@ -51,4 +51,17 @@ test("signout devuelve una URL del mismo origen para un callbackUrl con barras n
   expect(response.ok()).toBeTruthy();
   const { url } = await response.json() as { url: string };
   expect(new URL(url, baseURL).origin).toBe(new URL(baseURL!).origin);
+});
+
+test("la portada deja probar la Tier List y lleva a iniciar sesión", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  for (const title of ["Frieren", "Jujutsu Kaisen", "Cowboy Bebop", "Shingeki no Kyojin"]) {
+    await expect(page.getByText(`¿Dónde pones ${title}?`)).toBeVisible();
+    await page.getByRole("button", { name: /^Tier S/ }).click();
+  }
+  await expect(page.getByText(/Así se arma una Tier List/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("link", { name: "Iniciar sesión" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });

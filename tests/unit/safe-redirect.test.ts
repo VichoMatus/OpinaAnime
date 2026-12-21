@@ -29,3 +29,14 @@ describe("safeRedirect", () => {
     expect(new URL(safeRedirect(url, baseUrl), baseUrl).origin).toBe(new URL(baseUrl).origin);
   });
 });
+
+describe("safePath", () => {
+  it("conserva rutas internas y descarta otros sitios", async () => {
+    const { safePath } = await import("@/lib/safe-redirect");
+    expect(safePath("/unirse/abc?x=1")).toBe("/unirse/abc?x=1");
+    for (const bad of [undefined, "", "https://evil.com/x", "//evil.com/x", "/\\evil.com", "javascript:alert(1)"]) {
+      expect(safePath(bad)).toBe("/");
+    }
+    expect(safePath("/.//evil.com")).toBe("/evil.com");
+  });
+});

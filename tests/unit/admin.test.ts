@@ -3,11 +3,11 @@ import { cannotDeleteReason, isOwnerEmail, validateUserUpdate } from "@/lib/admi
 
 const ACTOR = "admin-id";
 const normal = { id: "u1", email: "amigo@test.com" };
-const owner = { id: "owner", email: "vicentematus.games@gmail.com" };
+const owner = { id: "owner", email: "opinaanime.matus@gmail.com" };
 
 describe("isOwnerEmail", () => {
   it("reconoce las cuentas dueñas sin importar mayúsculas", () => {
-    expect(isOwnerEmail("VicenteMatus.Games@gmail.com")).toBe(true);
+    expect(isOwnerEmail("OpinaAnime.Matus@gmail.com")).toBe(true);
     expect(isOwnerEmail("amigo@test.com")).toBe(false);
     expect(isOwnerEmail(null)).toBe(false);
   });

@@ -22,9 +22,17 @@ for (const key of ["POSTGRES_PRISMA_URL", "POSTGRES_URL_NON_POOLING"]) {
   }
 }
 
-const E2E_USER = { email: "e2e@opinaanime.test", password: "e2e-password-123", name: "Tester E2E" };
-const FRIEND_USER = { email: "e2e-friend@opinaanime.test", password: "e2e-password-123", name: "Mika" };
+const password = "e2e-password-123";
+/** Dueño del foro sembrado. */
+const E2E_USER = { email: "e2e@opinaanime.test", password, name: "Tester E2E", username: "tester", inviteCode: "e2e-invite-tester" };
+/** Miembro del foro de tester. */
+const FRIEND_USER = { email: "e2e-friend@opinaanime.test", password, name: "Mika", username: "mika", inviteCode: "e2e-invite-mika" };
+/** No pertenece a ningún foro ajeno: sirve para probar la privacidad. */
+const OUTSIDER_USER = { email: "e2e-outsider@opinaanime.test", password, name: "Intruso", username: "intruso", inviteCode: "e2e-invite-intruso" };
+/** Recién llegado, sin nombre de usuario: sirve para probar la bienvenida. */
+const NEW_USER = { email: "e2e-new@opinaanime.test", password, name: "Recién Llegado", username: null, inviteCode: null };
 
+// Foro de tester. Todo lo recomienda mika, salvo los que llevan `own: true` (los agregó el propio dueño).
 const RECOMMENDATIONS = [
   {
     mal_id: 52991,
@@ -50,7 +58,9 @@ const RECOMMENDATIONS = [
     mal_id: 9253,
     title: "Steins;Gate",
     imageUrl: "https://cdn.myanimelist.net/images/anime/1935/127974.jpg",
-    rationale: "Empieza lento, pero cuando arranca el viaje en el tiempo no puedes parar. Okabe es inolvidable.",
+    rationale: "",
+    own: true,
+    score: 9,
     adminReview: null,
     status: "COMPLETED",
     tier: "A",
@@ -131,24 +141,35 @@ const VOTES = {
 const { PrismaClient } = await import("@prisma/client");
 const prisma = new PrismaClient();
 
-async function upsertUser({ email, password, name }) {
+async function upsertUser({ email, password, ...profile }) {
   const passwordHash = await bcrypt.hash(password, 10);
   return prisma.user.upsert({
     where: { email },
-    update: { passwordHash, name, role: "USER" },
-    create: { email, passwordHash, name, role: "USER" },
+    update: { ...profile, passwordHash, role: "USER" },
+    create: { ...profile, email, passwordHash, role: "USER" },
   });
 }
 
 async function main() {
   const users = { e2e: await upsertUser(E2E_USER), friend: await upsertUser(FRIEND_USER) };
+  const outsider = await upsertUser(OUTSIDER_USER);
+  const newcomer = await upsertUser(NEW_USER);
+  const ownerId = users.e2e.id;
+
+  // Deja las membresías y los foros de los usuarios de prueba en su estado inicial.
+  const others = [users.friend.id, outsider.id, newcomer.id];
+  await prisma.membership.deleteMany({
+    where: { OR: [{ memberId: { in: [ownerId, ...others] } }, { ownerId: { in: others } }] },
+  });
+  await prisma.recommendation.deleteMany({ where: { ownerId: { in: others } } });
+  await prisma.membership.create({ data: { ownerId, memberId: users.friend.id } });
 
   const recs = {};
-  for (const [index, rec] of RECOMMENDATIONS.entries()) {
-    const author = index % 3 === 2 ? users.friend : users.e2e;
-    const data = { ...rec, authorId: author.id, createdAt: new Date(Date.UTC(2026, 9, 1 + index, 18)) };
+  for (const [index, { own, ...rec }] of RECOMMENDATIONS.entries()) {
+    const author = own ? users.e2e : users.friend;
+    const data = { score: null, ...rec, ownerId, authorId: author.id, createdAt: new Date(Date.UTC(2026, 9, 1 + index, 18)) };
     recs[rec.mal_id] = await prisma.recommendation.upsert({
-      where: { mal_id: rec.mal_id },
+      where: { ownerId_mal_id: { ownerId, mal_id: rec.mal_id } },
       update: data,
       create: data,
     });
@@ -176,9 +197,9 @@ async function main() {
   }
 
   console.log(
-    `[seed-e2e] OK: ${Object.keys(users).length} usuarios, ${recIds.length} recomendaciones, ${COMMENTS.length} comentarios.`,
+    `[seed-e2e] OK: 4 usuarios, ${recIds.length} recomendaciones, ${COMMENTS.length} comentarios.`,
   );
-  console.log(`[seed-e2e] Usuario de prueba: ${E2E_USER.email}`);
+  console.log(`[seed-e2e] Dueño: ${E2E_USER.email} (/foro/${E2E_USER.username}) · Miembro: ${FRIEND_USER.email}`);
   console.log(`[seed-e2e] Detalle de ejemplo: /anime/${recs[52991].id}`);
 }
 

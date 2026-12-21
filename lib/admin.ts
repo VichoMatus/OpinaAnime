@@ -2,11 +2,10 @@ import { USER_NAME_MAX } from "@/lib/community";
 
 // Reglas de administración compartidas (servidor y tests).
 
-/** Cuentas dueñas: siempre ADMIN y protegidas (no se pueden suspender, degradar ni borrar). */
+/** Cuentas principales del sitio (no confundir con dueños de foro): siempre ADMIN y protegidas (no se pueden suspender, degradar ni borrar). */
 const OWNER_EMAILS = [
   process.env.ADMIN_EMAIL?.trim().toLowerCase(),
-  "vicentematus.games@gmail.com",
-  "vmatus2024@alu.uct.cl",
+  "opinaanime.matus@gmail.com",
 ].filter(Boolean) as string[];
 
 export function isOwnerEmail(email: string | null | undefined): boolean {
@@ -52,7 +51,7 @@ export function validateUserUpdate(
   const isSelf = target.id === actorId;
   const touchesAccess = update.role === "USER" || update.banned === true;
   if (touchesAccess && isOwnerEmail(target.email)) {
-    return { error: "Esa cuenta es dueña de la comunidad y no se puede suspender ni quitarle el rol de admin." };
+    return { error: "Esa es una cuenta principal del sitio y no se puede suspender ni quitarle el rol de admin." };
   }
   if (touchesAccess && isSelf) {
     return { error: "No puedes suspenderte ni quitarte el rol de admin a ti mismo." };
@@ -62,7 +61,7 @@ export function validateUserUpdate(
 
 /** Indica si un usuario se puede eliminar desde el panel. Devuelve el motivo si no. */
 export function cannotDeleteReason(target: { id: string; email: string }, actorId: string): string | null {
-  if (isOwnerEmail(target.email)) return "Esa cuenta es dueña de la comunidad y no se puede eliminar.";
+  if (isOwnerEmail(target.email)) return "Esa es una cuenta principal del sitio y no se puede eliminar.";
   if (target.id === actorId) return "No puedes eliminar tu propia cuenta desde el panel.";
   return null;
 }

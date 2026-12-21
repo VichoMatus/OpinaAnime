@@ -85,3 +85,7 @@ export function getTierBadgeStyle(tier: string | null | undefined): CSSPropertie
       return undefined;
   }
 }
+
+export function isTier(value: unknown): value is Tier {
+  return TIER_CONFIGS.some((tier) => tier.name === value);
+}

@@ -21,19 +21,17 @@ interface AnimeRef {
   title: string;
   imageUrl: string;
   status: string;
+  forumName: string;
+  isOwnForum: boolean;
 }
 
 export interface ActivityData {
-  recommendations: {
-    id: string;
-    title: string;
-    imageUrl: string;
-    status: string;
+  recommendations: (AnimeRef & {
     tier: string | null;
     createdAt: string;
     commentsCount: number;
     votesCount: number;
-  }[];
+  })[];
   comments: {
     id: string;
     body: string;
@@ -59,6 +57,10 @@ type Notice = { text: string; type: "error" | "success" } | null;
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function forumLabel(anime: AnimeRef) {
+  return anime.isOwnForum ? "en tu foro" : `en el foro de ${anime.forumName}`;
 }
 
 function statusLabel(status: string) {
@@ -241,7 +243,9 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             <span className="inline-flex items-center gap-1 text-fg-muted">
               <MessageSquareIcon className="h-3.5 w-3.5" /> {rec.commentsCount}
             </span>
-            <span className="text-fg-subtle">{formatDate(rec.createdAt)}</span>
+            <span className="text-fg-subtle">
+              {forumLabel(rec)} · {formatDate(rec.createdAt)}
+            </span>
           </div>
         </div>
         <div className="self-start">
@@ -271,7 +275,8 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
   }
 
   function renderComment(comment: ActivityData["comments"][number], showKind: boolean) {
-    const block = commentDeleteBlock(comment.anime.status);
+    // En su propio foro el dueño siempre puede borrar.
+    const block = comment.anime.isOwnForum ? null : commentDeleteBlock(comment.anime.status);
     return (
       <li key={`c-${comment.id}`} className="flex gap-4 p-4 sm:p-5">
         <Thumb anime={comment.anime} />
@@ -281,8 +286,8 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             <Link href={`/anime/${comment.anime.id}`} className="text-primary hover:underline">
               {comment.anime.title}
             </Link>
-            {" · "}
-            {formatDate(comment.createdAt)}
+            {" "}
+            {forumLabel(comment.anime)} · {formatDate(comment.createdAt)}
           </p>
           {comment.isDislike && (
             <span className="mt-1 inline-flex items-center gap-1 rounded-md border border-danger-border bg-danger-soft px-1.5 py-px text-[10px] font-semibold text-danger">
@@ -331,7 +336,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             {vote.anime.title}
           </Link>
           <p className="mt-0.5 text-xs text-fg-subtle">
-            {statusLabel(vote.anime.status)} · {formatDate(vote.createdAt)}
+            {statusLabel(vote.anime.status)} · {forumLabel(vote.anime)} · {formatDate(vote.createdAt)}
           </p>
         </div>
         <button
@@ -356,7 +361,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             {dislike.anime.title}
           </Link>
           <p className="mt-0.5 text-xs text-fg-subtle">
-            {statusLabel(dislike.anime.status)} · {formatDate(dislike.createdAt)}
+            {statusLabel(dislike.anime.status)} · {forumLabel(dislike.anime)} · {formatDate(dislike.createdAt)}
           </p>
           {dislike.comment.body && (
             <p className="mt-1.5 line-clamp-3 whitespace-pre-wrap break-words border-l-2 border-danger-border pl-2 text-sm text-fg-muted">

@@ -1,149 +1,79 @@
-import { prisma } from "@/lib/prisma";
-import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
-import { STATUSES, recommendationDeleteBlock, type AnimeStatus } from "@/lib/community";
+import { isAnimeStatus, isValidScore, recommendationDeleteBlock, type AnimeStatus } from "@/lib/community";
+import { requireRecommendation } from "@/lib/forum";
+import { prisma } from "@/lib/prisma";
+import { isTier, type Tier } from "@/lib/tier-styles";
 
-const ADMIN_EMAILS = [
-  process.env.ADMIN_EMAIL?.trim().toLowerCase(),
-  "vicentematus.games@gmail.com",
-  "vmatus2024@alu.uct.cl",
-].filter(Boolean) as string[];
+type Context = { params: Promise<{ id: string }> };
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await getActiveSession();
-  const userEmail = session?.user?.email?.toLowerCase();
-  const isAdmin =
-    session?.user?.role === "ADMIN" ||
-    (userEmail && ADMIN_EMAILS.includes(userEmail));
+/** Cambiar estado, tier, nota o reseña: solo el dueño del foro. */
+export async function PATCH(request: Request, { params }: Context) {
+  const access = await requireRecommendation((await params).id);
+  if (access.error) return access.error;
+  const { user, recommendation } = access;
 
-  if (!session?.user?.id || !isAdmin) {
+  if (recommendation.ownerId !== user.id) {
     return NextResponse.json(
-      { error: "Solo el administrador puede actualizar la categoría, tier o reseña." },
+      { error: "Solo el dueño del foro puede cambiar el estado, el tier, la nota o la reseña." },
       { status: 403 }
     );
   }
 
-  const { id } = await params;
-  const body = await request.json();
-
-  const validTiers = ["S", "A", "B", "C", "D", "E", null];
-  const validStatuses: readonly string[] = STATUSES;
-
-  // Si envían string vacío para tier, convertirlo a null
-  const rawTier =
-    body.tier === "" || body.tier === "null" || body.tier === undefined
-      ? null
-      : body.tier;
-
-  if (body.tier !== undefined && !validTiers.includes(rawTier)) {
-    return NextResponse.json({ error: "Tier no válido." }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Solicitud no válida." }, { status: 400 });
   }
 
-  if (body.status !== undefined && !validStatuses.includes(body.status)) {
-    return NextResponse.json({ error: "Estado no válido." }, { status: 400 });
-  }
-
-  // Validación estricta: Si se envía status: "COMPLETED", el campo adminReview no puede estar vacío ni ser nulo
-  if (body.status === "COMPLETED") {
-    const incomingReview =
-      body.adminReview !== undefined
-        ? (body.adminReview ? String(body.adminReview).trim() : "")
-        : null;
-
-    let reviewToCheck = incomingReview;
-    if (reviewToCheck === null) {
-      const existing = await prisma.recommendation.findUnique({
-        where: { id },
-        select: { adminReview: true },
-      });
-      reviewToCheck = existing?.adminReview ? existing.adminReview.trim() : "";
-    }
-
-    if (!reviewToCheck) {
-      return NextResponse.json(
-        { error: "Debes escribir tu opinión final antes de marcar el anime como Terminado" },
-        { status: 400 }
-      );
-    }
-  }
-
-  const updateData: {
-    tier?: "S" | "A" | "B" | "C" | "D" | "E" | null;
-    status?: AnimeStatus;
-    adminReview?: string | null;
-  } = {};
+  const data: { tier?: Tier | null; status?: AnimeStatus; score?: number | null; adminReview?: string | null } = {};
 
   if (body.tier !== undefined) {
-    updateData.tier = rawTier;
+    const tier = body.tier || null;
+    if (tier !== null && !isTier(tier)) return NextResponse.json({ error: "Tier no válido." }, { status: 400 });
+    data.tier = tier;
   }
   if (body.status !== undefined) {
-    updateData.status = body.status;
+    if (!isAnimeStatus(body.status)) return NextResponse.json({ error: "Estado no válido." }, { status: 400 });
+    data.status = body.status;
+  }
+  if (body.score !== undefined) {
+    if (body.score !== null && !isValidScore(body.score)) {
+      return NextResponse.json({ error: "La nota debe ser un número entero del 1 al 10." }, { status: 400 });
+    }
+    data.score = body.score;
   }
   if (body.adminReview !== undefined) {
-    updateData.adminReview = body.adminReview ? String(body.adminReview).trim() : null;
+    data.adminReview = body.adminReview ? String(body.adminReview).trim() || null : null;
+  }
+
+  // Quien recomendó merece una respuesta: terminar un anime recomendado exige reseña.
+  // Los que agregó el propio dueño no la necesitan.
+  const isRecommended = recommendation.authorId !== recommendation.ownerId;
+  const review = data.adminReview !== undefined ? data.adminReview : recommendation.adminReview;
+  if (data.status === "COMPLETED" && isRecommended && !review?.trim()) {
+    return NextResponse.json(
+      { error: "Debes escribir tu opinión final antes de marcar el anime como Terminado" },
+      { status: 400 }
+    );
   }
 
   const updated = await prisma.recommendation.update({
-    where: { id },
-    data: updateData,
-    include: {
-      author: {
-        select: { id: true, name: true, email: true, role: true },
-      },
-      comments: {
-        include: {
-          author: { select: { id: true, name: true, email: true, role: true } },
-        },
-      },
-      _count: {
-        select: { comments: true },
-      },
-    },
+    where: { id: recommendation.id },
+    data,
+    select: { id: true, tier: true, status: true, score: true, adminReview: true },
   });
-
   return NextResponse.json(updated);
 }
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const session = await getActiveSession();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "No autorizado." }, { status: 401 });
-  }
+export async function DELETE(_request: Request, { params }: Context) {
+  const access = await requireRecommendation((await params).id);
+  if (access.error) return access.error;
+  const { user, recommendation } = access;
 
-  const { id } = await params;
-  const recommendation = await prisma.recommendation.findUnique({
-    where: { id },
-    include: {
-      _count: {
-        select: { comments: true },
-      },
-    },
-  });
-
-  if (!recommendation) {
-    return NextResponse.json({ error: "Recomendación no encontrada." }, { status: 404 });
-  }
-
-  const userEmail = session.user.email?.toLowerCase();
-  const isAdmin =
-    session.user.role === "ADMIN" ||
-    (userEmail && ADMIN_EMAILS.includes(userEmail));
-  const isAuthor = recommendation.authorId === session.user.id;
-
-  if (!isAdmin && !isAuthor) {
-    return NextResponse.json(
-      { error: "No tienes permisos para eliminar esta recomendación." },
-      { status: 403 }
-    );
-  }
-
-  if (!isAdmin) {
+  const canModerate = recommendation.ownerId === user.id || user.role === "ADMIN";
+  if (!canModerate) {
+    if (recommendation.authorId !== user.id) {
+      return NextResponse.json({ error: "No tienes permisos para eliminar esta recomendación." }, { status: 403 });
+    }
     const block = recommendationDeleteBlock({
       status: recommendation.status,
       commentsCount: recommendation._count.comments,
@@ -151,12 +81,6 @@ export async function DELETE(
     if (block) return NextResponse.json({ error: block }, { status: 403 });
   }
 
-  await prisma.recommendation.delete({
-    where: { id },
-  });
-
-  return NextResponse.json({
-    success: true,
-    message: "Recomendación eliminada exitosamente.",
-  });
+  await prisma.recommendation.delete({ where: { id: recommendation.id } });
+  return NextResponse.json({ success: true, message: "Recomendación eliminada exitosamente." });
 }

@@ -30,38 +30,65 @@ enum Tier {
   E
 }
 
+// Cada usuario es dueño de un foro privado: el foro se identifica con su dueño.
 model User {
   id              String           @id @default(cuid())
   name            String?
+  // Nombre público y URL del foro (/foro/username). null hasta completar la bienvenida.
+  username        String?          @unique
+  // Código del link de invitación (/unirse/código). Cambiarlo anula el link anterior.
+  inviteCode      String?          @unique
   email           String           @unique
   passwordHash    String?
   role            Role             @default(USER)
   bannedAt        DateTime?
   createdAt       DateTime         @default(now())
-  recommendations Recommendation[]
+  recommendations Recommendation[] @relation("RecommendationAuthor")
+  forumItems      Recommendation[] @relation("ForumItems")
+  members         Membership[]     @relation("ForumMembers")
+  memberships     Membership[]     @relation("UserMemberships")
   comments        Comment[]
   votes           Vote[]
   dislikes        Dislike[]
 }
 
+// Pertenencia de un usuario (member) al foro de otro (owner). El dueño no tiene fila propia.
+model Membership {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  ownerId   String
+  memberId  String
+  owner     User     @relation("ForumMembers", fields: [ownerId], references: [id], onDelete: Cascade)
+  member    User     @relation("UserMemberships", fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, memberId])
+  @@index([memberId])
+}
+
+// Anime dentro de un foro. Si authorId === ownerId lo agregó el propio dueño
+// (p. ej. uno que ya había visto) y no lleva fundamento.
 model Recommendation {
   id          String       @id @default(cuid())
-  mal_id      Int?         @unique
+  mal_id      Int?
   title       String
   imageUrl    String
   rationale   String
   adminReview String?
   tier        Tier?
   tierOrder   Int          @default(0)
+  score       Int?
   status      AnimeStatus  @default(RECOMMENDED)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   authorId    String
-  author      User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  ownerId     String
+  author      User         @relation("RecommendationAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  owner       User         @relation("ForumItems", fields: [ownerId], references: [id], onDelete: Cascade)
   comments    Comment[]
   votes       Vote[]
   dislikes    Dislike[]
 
+  @@unique([ownerId, mal_id])
   @@index([status])
   @@index([tier])
 }

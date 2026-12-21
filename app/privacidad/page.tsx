@@ -5,7 +5,7 @@ export const metadata = {
   description: "Qué datos guarda OpinaAnime, para qué los usa y cómo pedir que se borren.",
 };
 
-const UPDATED = "20 de diciembre de 2026";
+const UPDATED = "21 de diciembre de 2026";
 
 export default function PrivacyPage() {
   return (
@@ -21,7 +21,8 @@ export default function PrivacyPage() {
         <div className="mt-8 space-y-8 text-base leading-relaxed text-fg-muted [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-extrabold [&_h2]:text-fg [&_li]:ml-5 [&_li]:list-disc">
           <section>
             <p>
-              OpinaAnime es una comunidad privada y sin fines de lucro para recomendar y comentar anime entre amigos.
+              OpinaAnime es un sitio sin fines de lucro donde cada persona tiene su propio foro privado para que sus amigos
+              le recomienden y comenten anime.
               Esta página explica qué datos guardamos, para qué los usamos y qué puedes hacer con ellos.
             </p>
           </section>
@@ -35,11 +36,15 @@ export default function PrivacyPage() {
                 tu correo, archivos o contactos.
               </li>
               <li>
-                <strong className="text-fg">Si usas correo y contraseña:</strong> guardamos la contraseña cifrada (nunca en
-                texto plano).
+                <strong className="text-fg">Tu nombre de usuario:</strong> el que eliges al entrar por primera vez y puedes
+                cambiar después.
               </li>
               <li>
-                <strong className="text-fg">Lo que publicas:</strong> recomendaciones, comentarios, respuestas, GIFs y votos.
+                <strong className="text-fg">Lo que publicas:</strong> los animes de tu foro con su estado, tier, nota y
+                reseña, además de tus recomendaciones, comentarios, respuestas, GIFs y votos.
+              </li>
+              <li>
+                <strong className="text-fg">Tus foros:</strong> a cuáles perteneces y quiénes son miembros del tuyo.
               </li>
               <li>
                 <strong className="text-fg">Cookies de sesión:</strong> una cookie necesaria para mantener tu sesión
@@ -51,7 +56,7 @@ export default function PrivacyPage() {
           <section>
             <h2>Para qué los usamos</h2>
             <p>
-              Solo para que la comunidad funcione: identificarte al iniciar sesión, mostrar tu nombre junto a lo que
+              Solo para que el sitio funcione: identificarte al iniciar sesión, mostrar tu nombre de usuario junto a lo que
               publicas y moderar el contenido. No vendemos, alquilamos ni compartimos tus datos con terceros con fines
               comerciales, y no mostramos publicidad.
             </p>
@@ -68,18 +73,30 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2>Lo que ven otros miembros</h2>
-            <p>
-              Los demás miembros ven tu nombre y lo que publicas. Tu correo solo lo ve el administrador de la comunidad.
-            </p>
+            <h2>Quién puede ver tu foro y tus datos</h2>
+            <ul className="space-y-1">
+              <li>
+                <strong className="text-fg">Las personas invitadas:</strong> tu foro es privado y solo entra quien use tu link
+                de invitación. Ven tu nombre de usuario y lo que se publica ahí. Puedes cambiar el link o expulsar a alguien
+                cuando quieras.
+              </li>
+              <li>
+                <strong className="text-fg">El administrador del sitio:</strong> puede ver todos los foros, incluidos los
+                privados, para moderar el contenido. También ve los nombres y correos de las cuentas.
+              </li>
+              <li>
+                <strong className="text-fg">Tu correo:</strong> nunca se muestra a otros miembros. Si todavía no eliges un
+                nombre de usuario, en su lugar se muestra el nombre de tu cuenta.
+              </li>
+            </ul>
           </section>
 
           <section>
             <h2>Cómo borrar tus datos</h2>
             <p>
-              Puedes pedirle al administrador de la comunidad que elimine tu cuenta en cualquier momento. Al eliminarla se
-              borran tu cuenta y todo lo que publicaste (recomendaciones, comentarios y votos). Si entraste con Google,
-              también puedes quitarle el acceso a OpinaAnime desde{" "}
+              Puedes pedirle al administrador del sitio que elimine tu cuenta en cualquier momento. Al eliminarla se
+              borran tu cuenta, todo lo que publicaste y tu foro completo, incluido lo que otras personas publicaron en él.
+              También puedes quitarle el acceso a OpinaAnime desde{" "}
               <a
                 href="https://myaccount.google.com/permissions"
                 target="_blank"
@@ -96,7 +113,7 @@ export default function PrivacyPage() {
             <h2>Cambios a esta política</h2>
             <p>
               Si cambiamos esta política actualizaremos la fecha de arriba. Las dudas puedes hacerlas directamente al
-              administrador de la comunidad.
+              administrador del sitio.
             </p>
           </section>
         </div>

@@ -5,7 +5,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import PasswordInput from "@/components/password-input";
 
-export default function LoginForm() {
+export default function LoginForm({ callbackUrl = "/" }: { callbackUrl?: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export default function LoginForm() {
       setBusy(false);
       return;
     }
-    router.push("/");
+    router.push(callbackUrl);
     router.refresh();
   }
 

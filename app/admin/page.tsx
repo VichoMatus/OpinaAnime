@@ -1,4 +1,5 @@
 import { isOwnerEmail } from "@/lib/admin";
+import { publicName } from "@/lib/community";
 import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { redirect } from "next/navigation";
@@ -21,9 +22,14 @@ export default async function AdminPage() {
         name: true,
         email: true,
         role: true,
+        username: true,
         bannedAt: true,
         createdAt: true,
-        _count: { select: { recommendations: true, comments: true, votes: true } },
+        members: {
+          orderBy: { createdAt: "asc" },
+          select: { member: { select: { id: true, name: true, username: true } } },
+        },
+        _count: { select: { recommendations: true, forumItems: true, comments: true, votes: true } },
       },
     }),
     prisma.comment.findMany({
@@ -35,8 +41,10 @@ export default async function AdminPage() {
         gifUrl: true,
         createdAt: true,
         parentId: true,
-        author: { select: { id: true, name: true, email: true } },
-        recommendation: { select: { id: true, title: true } },
+        author: { select: { id: true, name: true, username: true, email: true } },
+        recommendation: {
+          select: { id: true, title: true, authorId: true, owner: { select: { id: true, name: true, username: true } } },
+        },
         _count: { select: { replies: true } },
       },
     }),
@@ -46,12 +54,15 @@ export default async function AdminPage() {
   const users: AdminUser[] = rawUsers.map((u) => ({
     id: u.id,
     name: u.name,
+    username: u.username,
     email: u.email,
     role: u.role === "ADMIN" || isOwnerEmail(u.email) ? "ADMIN" : "USER",
     isOwner: isOwnerEmail(u.email),
     bannedAt: u.bannedAt?.toISOString() ?? null,
     createdAt: u.createdAt.toISOString(),
     recommendations: u._count.recommendations,
+    forumAnimes: u._count.forumItems,
+    members: u.members.map(({ member }) => ({ id: member.id, name: publicName(member) })),
     comments: u._count.comments,
     votes: u._count.votes,
   }));
@@ -64,7 +75,12 @@ export default async function AdminPage() {
     parentId: c.parentId,
     replies: c._count.replies,
     author: c.author,
-    recommendation: c.recommendation,
+    recommendation: { id: c.recommendation.id, title: c.recommendation.title, authorId: c.recommendation.authorId },
+    forum: {
+      ownerId: c.recommendation.owner.id,
+      name: publicName(c.recommendation.owner),
+      username: c.recommendation.owner.username,
+    },
   }));
 
   return (

@@ -14,7 +14,13 @@ function GoogleLogo() {
   );
 }
 
-export default function GoogleButton({ label = "Continuar con Google" }: { label?: string }) {
+export default function GoogleButton({
+  label = "Continuar con Google",
+  callbackUrl = "/",
+}: {
+  label?: string;
+  callbackUrl?: string;
+}) {
   const [busy, setBusy] = useState(false);
 
   return (
@@ -23,7 +29,7 @@ export default function GoogleButton({ label = "Continuar con Google" }: { label
       disabled={busy}
       onClick={() => {
         setBusy(true);
-        signIn("google", { callbackUrl: "/" });
+        signIn("google", { callbackUrl });
       }}
       className="btn w-full border-border-strong bg-surface text-fg hover:bg-surface-subtle"
     >
