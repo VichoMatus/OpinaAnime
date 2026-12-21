@@ -59,7 +59,7 @@ interface DashboardProps {
   user: UserSession;
   forum: ForumInfo;
   forums: ForumLink[];
-  /** Solo llega cuando el usuario es el dueño. */
+  /** Solo llega a quien administra el foro. */
   inviteCode: string | null;
   initialRecommendations: ForumRecommendation[];
 }
@@ -88,8 +88,7 @@ export default function Dashboard({
   initialRecommendations,
 }: DashboardProps) {
   const { isOwner, canModerate } = forum;
-  // Un admin del sitio puede ver el foro sin ser miembro, pero no recomendar en él.
-  const canRecommend = isOwner || forums.some((f) => f.username === forum.username);
+  const canRecommend = canModerate || forums.some((f) => f.username === forum.username);
   const rationaleId = useId();
   const sortSelectId = useId();
 
@@ -419,7 +418,11 @@ export default function Dashboard({
           <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-xs font-semibold text-fg-muted">
-                {isOwner ? "Tu foro privado" : `Foro de ${forum.name}`} · sin spoilers
+                {isOwner
+                  ? "Tu foro privado · tú lo administras"
+                  : canModerate
+                    ? `Foro de ${forum.name} · lo administras como admin del sitio`
+                    : `Foro de ${forum.name} · eres miembro`}
               </span>
               <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold text-fg tracking-tight leading-[1.1]">
                 {isOwner
@@ -431,6 +434,12 @@ export default function Dashboard({
                   ? "Revisa lo que te recomiendan tus amigos, ordenado por los que tienen más me gusta."
                   : "Busca un anime, cuéntale por qué vale la pena verlo y dale me gusta a las recomendaciones que más te convenzan."}
               </p>
+
+              {isOwner && (
+                <Link href="/ajustes" className="btn btn-secondary mt-5">
+                  Administrar mi foro
+                </Link>
+              )}
 
               <dl className="mt-6 flex flex-wrap gap-3">
                 {stats.map((stat) => (
@@ -590,9 +599,11 @@ export default function Dashboard({
 
             {inviteCode && (
               <div className="card p-5 sm:p-6">
-                <h2 className="text-lg font-extrabold leading-snug tracking-tight text-fg">Invitar a mi foro</h2>
+                <h2 className="text-lg font-extrabold leading-snug tracking-tight text-fg">
+                  {isOwner ? "Invitar a mi foro" : `Invitar al foro de ${forum.name}`}
+                </h2>
                 <p className="mb-3 mt-1 text-sm leading-relaxed text-fg-muted">
-                  Quien abra este link entra a tu foro y puede recomendarte animes.
+                  Quien abra este link entra al foro y puede recomendar animes.
                 </p>
                 <InviteLink code={inviteCode} />
               </div>
@@ -862,7 +873,7 @@ export default function Dashboard({
                               {item.rationale || item.adminReview || `Agregado por ${authorLabel}.`}
                             </p>
 
-                            {isOwner && (
+                            {canModerate && (
                               <div className="mt-3 flex flex-wrap items-center gap-1.5">
                                 <select
                                   aria-label={`Asignar Tier a ${item.title}`}
@@ -1147,7 +1158,7 @@ export default function Dashboard({
             {activeTab === "tierlist" && (
               <TierList
                 recommendations={items}
-                canEdit={isOwner}
+                canEdit={canModerate}
                 onReorder={(updatedList) => {
                   setItems((prev) =>
                     prev.map((item) => {

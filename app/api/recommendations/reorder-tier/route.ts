@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { isTier, type Tier } from "@/lib/tier-styles";
 
-/** Guarda el orden de la Tier List propia. */
+/** Guarda el orden de la Tier List propia, o de cualquiera si es un admin del sitio. */
 export async function POST(request: Request) {
   const session = await getActiveSession();
   if (!session) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
@@ -23,12 +23,13 @@ export async function POST(request: Request) {
     changes.push({ id: item.id, tier, tierOrder: Number.isInteger(item.tierOrder) ? item.tierOrder : 0 });
   }
 
+  const allowed = session.user.role === "ADMIN" ? {} : { ownerId: session.user.id };
   const owned = await prisma.recommendation.count({
-    where: { id: { in: changes.map((c) => c.id) }, ownerId: session.user.id },
+    where: { id: { in: changes.map((c) => c.id) }, ...allowed },
   });
   if (owned !== changes.length) {
     return NextResponse.json(
-      { error: "No se guardó el orden: algún anime ya no está en tu foro. Recarga la página." },
+      { error: "No se guardó el orden: algún anime ya no está en el foro. Recarga la página." },
       { status: 403 }
     );
   }
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   await prisma.$transaction(
     changes.map(({ id, tier, tierOrder }) =>
       prisma.recommendation.updateMany({
-        where: { id, ownerId: session.user.id },
+        where: { id, ...allowed },
         data: { tier, tierOrder },
       })
     )

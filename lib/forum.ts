@@ -11,9 +11,9 @@ export interface ForumInfo {
   id: string;
   name: string;
   username: string;
-  /** El usuario actual es el dueño: controla estados, tiers, notas y reseñas. */
+  /** El usuario actual es el dueño. */
   isOwner: boolean;
-  /** Puede borrar contenido ajeno: el dueño o un admin del sitio. */
+  /** Administra el foro (estados, tiers, notas, reseñas, miembros y borrar): el dueño o un admin del sitio. */
   canModerate: boolean;
 }
 

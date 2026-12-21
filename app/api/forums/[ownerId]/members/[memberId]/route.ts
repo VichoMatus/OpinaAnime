@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 
 /**
- * Salir de un foro (el propio miembro) o expulsar a alguien (el dueño).
+ * Salir de un foro (el propio miembro) o expulsar a alguien (el dueño o un admin del sitio).
  * Al expulsar se renueva el link: si no, la persona volvería a entrar con el mismo.
  */
 export async function DELETE(
@@ -15,13 +15,14 @@ export async function DELETE(
   if (!session) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
 
   const { ownerId, memberId } = await params;
-  const isOwner = session.user.id === ownerId;
-  if (!isOwner && session.user.id !== memberId) {
+  const isLeaving = session.user.id === memberId;
+  const canExpel = session.user.id === ownerId || session.user.role === "ADMIN";
+  if (!isLeaving && !canExpel) {
     return NextResponse.json({ error: "No tienes permiso para hacer esto." }, { status: 403 });
   }
 
   const remove = prisma.membership.deleteMany({ where: { ownerId, memberId } });
-  if (!isOwner) {
+  if (isLeaving) {
     await remove;
     return NextResponse.json({ success: true });
   }

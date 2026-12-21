@@ -6,13 +6,13 @@ import { isTier, type Tier } from "@/lib/tier-styles";
 
 type Context = { params: Promise<{ id: string }> };
 
-/** Cambiar estado, tier, nota o reseña: solo el dueño del foro. */
+/** Cambiar estado, tier, nota o reseña: el dueño del foro o un admin del sitio. */
 export async function PATCH(request: Request, { params }: Context) {
   const access = await requireRecommendation((await params).id);
   if (access.error) return access.error;
   const { user, recommendation } = access;
 
-  if (recommendation.ownerId !== user.id) {
+  if (recommendation.ownerId !== user.id && user.role !== "ADMIN") {
     return NextResponse.json(
       { error: "Solo el dueño del foro puede cambiar el estado, el tier, la nota o la reseña." },
       { status: 403 }

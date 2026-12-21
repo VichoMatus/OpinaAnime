@@ -85,8 +85,8 @@ export default function PrivacyPage() {
             cuando quieras.
           </li>
           <li>
-            <strong className="text-fg">El administrador del sitio:</strong> puede ver todos los foros, incluidos los
-            privados, para moderar el contenido. También ve los nombres y correos de las cuentas.
+            <strong className="text-fg">El administrador del sitio:</strong> puede ver y administrar todos los foros,
+            incluidos los privados. También ve los nombres y correos de las cuentas.
           </li>
           <li>
             <strong className="text-fg">Tu correo:</strong> nunca se muestra a otros miembros. Si todavía no eliges un

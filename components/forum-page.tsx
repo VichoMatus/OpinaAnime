@@ -15,8 +15,8 @@ export default async function ForumPage({
   const [items, forums, invite] = await Promise.all([
     listForumItems(owner.id, viewer.id),
     listForums(viewer.id),
-    // El link de invitación solo viaja al dueño.
-    forum.isOwner ? prisma.user.findUnique({ where: { id: owner.id }, select: { inviteCode: true } }) : null,
+    // El link de invitación solo viaja a quien administra el foro.
+    forum.canModerate ? prisma.user.findUnique({ where: { id: owner.id }, select: { inviteCode: true } }) : null,
   ]);
 
   return (

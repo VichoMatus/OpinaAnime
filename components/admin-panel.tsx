@@ -254,6 +254,27 @@ export default function AdminPanel({
     }
   }
 
+  async function expelMember(forum: AdminUser, member: { id: string; name: string }) {
+    if (!window.confirm(`¿Expulsar a ${member.name} del foro de @${forum.username}? El link de invitación cambiará. Lo que publicó se mantiene.`)) return;
+    setBusyId(forum.id);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/forums/${forum.id}/members/${member.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setNotice({ text: await readError(res, "No se pudo expulsar al miembro."), type: "error" });
+        return;
+      }
+      setUsers((prev) =>
+        prev.map((u) => (u.id === forum.id ? { ...u, members: u.members.filter((m) => m.id !== member.id) } : u))
+      );
+      setNotice({ text: `${member.name} ya no está en el foro de @${forum.username}.`, type: "success" });
+    } catch {
+      setNotice({ text: "Error de conexión al expulsar al miembro.", type: "error" });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const q = userQuery.trim().toLowerCase();
   const visibleUsers = users.filter((u) => {
     if (userFilter === "admins" && u.role !== "ADMIN") return false;
@@ -530,9 +551,27 @@ export default function AdminPanel({
                           cuenta creada el {formatDate(forum.createdAt)}
                         </p>
                         {forum.members.length > 0 && (
-                          <p className="mt-1 break-words text-xs text-fg-muted">
-                            Miembros: {forum.members.map((m) => m.name).join(", ")}
-                          </p>
+                          <details className="mt-2 text-sm">
+                            <summary className="w-fit cursor-pointer text-xs font-semibold text-primary">Ver miembros</summary>
+                            <ul className="mt-2 max-h-72 divide-y divide-border overflow-y-auto">
+                              {forum.members.map((member) => (
+                                <li key={member.id} className="flex items-center justify-between gap-3 py-1.5">
+                                  <span className="min-w-0 truncate">{member.name}</span>
+                                  {member.id !== currentUser.id && (
+                                    <button
+                                      type="button"
+                                      disabled={busyId === forum.id}
+                                      onClick={() => expelMember(forum, member)}
+                                      aria-label={`Expulsar a ${member.name} del foro de ${forum.username}`}
+                                      className="btn btn-danger min-h-8 px-3 py-1 text-xs"
+                                    >
+                                      Expulsar
+                                    </button>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
                         )}
                       </div>
                     </div>

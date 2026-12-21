@@ -630,7 +630,7 @@ export default function AnimeThread({
 
           <div className="flex min-w-0 flex-col justify-end">
             <div className="flex flex-wrap items-center gap-2">
-              {!isOwner && (
+              {!canModerate && (
                 <>
                   {tierBadge}
                   <span
@@ -640,7 +640,7 @@ export default function AnimeThread({
                   </span>
                 </>
               )}
-              {isOwner && (
+              {canModerate && (
                 <>
                   <select
                     aria-label={`Cambiar Tier de ${item.title}`}
@@ -886,7 +886,7 @@ export default function AnimeThread({
         </div>
 
         {/* Panel de Reseña final y Moderación */}
-        {isOwner && (
+        {canModerate && (
           <details className="card mt-5 group/admin">
             <summary className="flex cursor-pointer list-none items-center justify-between p-5 sm:p-6 text-base font-extrabold text-fg">
               Editar reseña, nota y estado

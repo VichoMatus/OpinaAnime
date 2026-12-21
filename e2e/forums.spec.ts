@@ -196,3 +196,58 @@ test("un comentario reportado le llega solo al admin, que lo descarta o lo elimi
   expect(html).not.toContain(`Segundo ${title}`);
   await owner.delete(`/api/recommendations/${id}`);
 });
+
+test("cada quien ve su rol en el foro y solo el dueño y el admin del sitio lo administran", async ({ page }) => {
+  for (const [email, role, controls] of [
+    [EMAILS.tester, "Tu foro privado · tú lo administras", true],
+    [EMAILS.admin, "Foro de tester · lo administras como admin del sitio", true],
+    [EMAILS.mika, "Foro de tester · eres miembro", false],
+  ] as const) {
+    await page.context().clearCookies();
+    await page.goto("/login?callbackUrl=/foro/tester");
+    await page.waitForLoadState("networkidle");
+    await login(page, email);
+    await expect(page.getByText(role)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("link", { name: "Administrar mi foro" })).toHaveCount(email === EMAILS.tester ? 1 : 0);
+    await expect(page.getByRole("heading", { name: /^Invitar (a mi foro|al foro de tester)$/ })).toHaveCount(controls ? 1 : 0);
+    expect((await page.getByRole("combobox", { name: /^Asignar Tier a/ }).count()) > 0).toBe(controls);
+  }
+});
+
+test("un miembro de otro foro administra el suyo aunque esté vacío, y el admin del sitio administra ambos", async ({ page, baseURL }) => {
+  const mika = await apiAs(baseURL!, EMAILS.mika);
+  const tester = await apiAs(baseURL!, EMAILS.tester);
+  const admin = await apiAs(baseURL!, EMAILS.admin);
+  const outsider = await apiAs(baseURL!, EMAILS.intruso);
+  const idOf = async (api: APIRequestContext) => (await (await api.get("/api/auth/session")).json()).user.id as string;
+
+  await page.goto("/login");
+  await page.waitForLoadState("networkidle");
+  await login(page, EMAILS.mika);
+  await expect(page.getByText("Tu foro privado · tú lo administras")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Agregar un anime" })).toBeVisible();
+
+  const title = `Propio ${Date.now()}`;
+  const { id } = await (await mika.post("/api/recommendations", { data: { title, imageUrl: IMAGE, status: "WATCHING" } })).json();
+  const url = `/api/recommendations/${id}`;
+  await page.reload();
+  await page.getByRole("combobox", { name: `Cambiar estado de ${title}` }).selectOption("COMPLETED");
+  await page.getByRole("combobox", { name: `Asignar Tier a ${title}` }).selectOption("A");
+  await expect.poll(async () => (await (await mika.patch(url, { data: {} })).json()).tier).toBe("A");
+
+  // El dueño de otro foro no puede; el admin del sitio sí.
+  expect((await tester.patch(url, { data: { tier: "E" } })).status()).toBe(404);
+  expect((await admin.patch(url, { data: { tier: "S", score: 8 } })).status()).toBe(200);
+  const order = { data: { items: [{ id, tier: "B", tierOrder: 0 }] } };
+  expect((await tester.post("/api/recommendations/reorder-tier", order)).status()).toBe(403);
+  expect((await admin.post("/api/recommendations/reorder-tier", order)).status()).toBe(200);
+
+  // El admin expulsa a un miembro de un foro ajeno.
+  const { inviteCode } = await (await mika.post("/api/forums/invite")).json();
+  expect((await outsider.post("/api/forums/join", { data: { code: inviteCode } })).ok()).toBe(true);
+  const membership = `/api/forums/${await idOf(mika)}/members/${await idOf(outsider)}`;
+  expect((await tester.delete(membership)).status()).toBe(403);
+  expect((await admin.delete(membership)).status()).toBe(200);
+  expect((await outsider.get(url.replace("/api/recommendations", "/anime"))).status()).toBe(404);
+  expect((await mika.delete(url)).status()).toBe(200);
+});

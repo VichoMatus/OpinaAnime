@@ -42,8 +42,8 @@ export default function TermsPage() {
           <li>Tú decides a quién le das el link de invitación. Cualquiera que lo tenga puede entrar.</li>
           <li>Puedes cambiar el link, sacar miembros y borrar lo que se publique en tu foro.</li>
           <li>
-            Que sea privado no lo deja fuera de estas reglas: el administrador del sitio puede ver todos los foros para
-            moderarlos.
+            Que sea privado no lo deja fuera de estas reglas: el administrador del sitio puede ver y administrar todos
+            los foros.
           </li>
         </ul>
       </section>

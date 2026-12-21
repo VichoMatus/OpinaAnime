@@ -20,11 +20,11 @@ npm run db:push
 npm run dev
 ```
 
-Abre `http://localhost:3000`. El login es solo con Google (`GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`). La cuenta cuyo correo coincida con `ADMIN_EMAIL` es administradora del sitio.
+Abre `http://localhost:3000`. El login es solo con Google (`GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`). La cuenta de `OWNER_EMAILS` (`lib/admin.ts`) es la administradora del sitio: ve y administra todos los foros. Cada usuario administra solo el suyo.
 
 ## Despliegue en Vercel
 
-Configura `POSTGRES_PRISMA_URL` y `POSTGRES_URL_NON_POOLING` (conexión con pool y directa a PostgreSQL), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GIPHY_API_KEY` (opcional), `NEXTAUTH_URL` con el dominio de producción, `NEXTAUTH_SECRET` con un secreto seguro y `ADMIN_EMAIL`. Ejecuta `npm run db:push` contra una base remota vacía antes del primer uso.
+Configura `POSTGRES_PRISMA_URL` y `POSTGRES_URL_NON_POOLING` (conexión con pool y directa a PostgreSQL), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GIPHY_API_KEY` (opcional), `NEXTAUTH_URL` con el dominio de producción y `NEXTAUTH_SECRET` con un secreto seguro. Ejecuta `npm run db:push` contra una base remota vacía antes del primer uso.
 
 ## Actualizar una base de datos anterior a los foros por usuario
 

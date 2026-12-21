@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const userId = session.user.id;
   const ownerId = typeof body.forumId === "string" && body.forumId ? body.forumId : userId;
   const isOwn = ownerId === userId;
-  if (!isOwn && !(await isMember(ownerId, userId))) {
+  if (!isOwn && session.user.role !== "ADMIN" && !(await isMember(ownerId, userId))) {
     return NextResponse.json({ error: "No perteneces a este foro." }, { status: 403 });
   }
 

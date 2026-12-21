@@ -2,11 +2,8 @@ import { USER_NAME_MAX } from "@/lib/community";
 
 // Reglas de administración compartidas (servidor y tests).
 
-/** Cuentas principales del sitio (no confundir con dueños de foro): siempre ADMIN y protegidas (no se pueden suspender, degradar ni borrar). */
-const OWNER_EMAILS = [
-  process.env.ADMIN_EMAIL?.trim().toLowerCase(),
-  "opinaanime.matus@gmail.com",
-].filter(Boolean) as string[];
+/** Cuenta principal del sitio (no confundir con dueños de foro): siempre ADMIN y protegida (no se puede suspender, degradar ni borrar). */
+const OWNER_EMAILS = ["opinaanime.matus@gmail.com"];
 
 export function isOwnerEmail(email: string | null | undefined): boolean {
   return Boolean(email) && OWNER_EMAILS.includes(email!.trim().toLowerCase());
