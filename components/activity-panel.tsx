@@ -91,7 +91,7 @@ function LockedBadge({ reason }: { reason: string }) {
   return (
     <span
       title={reason}
-      className="rounded-full border border-info-border bg-info-soft px-2.5 py-1 text-[11px] font-semibold text-info"
+      className="rounded-md border border-info-border bg-info-soft px-2.5 py-1 text-[11px] font-semibold text-info"
     >
       Guardado
     </span>
@@ -229,11 +229,11 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             {rec.title}
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className={`rounded-full border px-2.5 py-1 font-semibold ${getStatusBadgeClass(rec.status)}`}>
+            <span className={`rounded-md border px-2.5 py-1 font-semibold ${getStatusBadgeClass(rec.status)}`}>
               {statusLabel(rec.status)}
             </span>
             {rec.tier && (
-              <span style={getTierBadgeStyle(rec.tier)} className={`rounded-full border px-2.5 py-1 font-bold ${getTierBadgeClass(rec.tier)}`}>
+              <span style={getTierBadgeStyle(rec.tier)} className={`rounded-md border px-2.5 py-1 font-bold ${getTierBadgeClass(rec.tier)}`}>
                 Tier {rec.tier}
               </span>
             )}
@@ -264,7 +264,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
               onClick={() => deleteRecommendation(rec)}
               aria-label={`Eliminar recomendación de ${rec.title}`}
               title="Eliminar recomendación"
-              className="rounded-full p-2 text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+              className="rounded-md p-2 text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
             >
               <TrashIcon className="h-4 w-4" />
             </button>
@@ -316,7 +316,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
               onClick={() => deleteComment(comment)}
               aria-label="Eliminar comentario"
               title="Eliminar comentario"
-              className="rounded-full p-2 text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+              className="rounded-md p-2 text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
             >
               <TrashIcon className="h-4 w-4" />
             </button>
@@ -432,7 +432,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <section className="card relative overflow-hidden p-6 sm:p-8">
-          <div aria-hidden="true" className="bg-brand pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full opacity-20 blur-3xl" />
+          <div aria-hidden="true" className="bg-brand pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-md opacity-20 blur-3xl" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <Avatar label={label} size="lg" />
@@ -466,7 +466,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
             {tabs.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className="segmented-item">
                 {t.label}
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === t.id ? "bg-brand text-white" : "bg-surface text-fg-subtle"}`}>
+                <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${tab === t.id ? "bg-brand text-primary-fg" : "bg-surface text-fg-subtle"}`}>
                   {t.count}
                 </span>
               </button>

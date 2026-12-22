@@ -17,17 +17,11 @@ const SITE = [
 /** Pie de todo el sitio. `flush` quita el margen superior y `note` agrega una aclaración de la página. */
 export default function SiteFooter({ note, flush = false }: { note?: string; flush?: boolean }) {
   return (
-    <footer className={`${flush ? "" : "mt-16 "}border-t border-border bg-glass text-sm text-fg-muted backdrop-blur-xl`}>
+    <footer className={`${flush ? "" : "mt-16 "}glass mx-3 mb-3 max-w-7xl text-sm text-fg-muted xl:mx-auto`}>
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-[2fr_1fr_1fr_1.4fr]">
         <div>
           <Link href="/" className="flex w-fit items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              className="bg-brand flex h-7 w-7 items-center justify-center rounded-lg text-xs font-extrabold text-white"
-            >
-              OA
-            </span>
-            <span className="font-display font-bold text-fg">OpinaAnime</span>
+            <span className="font-display font-bold text-primary">OpinaAnime</span>
           </Link>
           <p className="mt-3 max-w-xs leading-relaxed">
             Recomendaciones sinceras de anime entre amigos, en foros privados y sin spoilers.

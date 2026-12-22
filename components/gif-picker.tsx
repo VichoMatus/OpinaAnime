@@ -71,9 +71,9 @@ export default function GifPicker({ onSelect }: GifPickerProps) {
         aria-expanded={open}
         aria-haspopup="dialog"
         title="Enviar un GIF"
-        className={`inline-flex h-9 items-center rounded-full border px-3 text-xs font-extrabold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+        className={`inline-flex h-9 items-center rounded-md border px-3 text-xs font-extrabold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
           open
-            ? "border-transparent bg-brand text-white"
+            ? "border-transparent bg-brand text-primary-fg"
             : "border-border bg-surface text-fg-muted hover:text-fg hover:border-border-strong"
         }`}
       >
@@ -94,7 +94,7 @@ export default function GifPicker({ onSelect }: GifPickerProps) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar en GIPHY..."
               aria-label="Buscar GIFs"
-              className="field rounded-full py-2 pl-9 text-sm"
+              className="field rounded-md py-2 pl-9 text-sm"
             />
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle">
               <SearchIcon className="h-4 w-4" />

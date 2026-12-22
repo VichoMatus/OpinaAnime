@@ -30,6 +30,7 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
   const [syncMessage, setSyncMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
   const [pendingReports, setPendingReports] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -79,8 +80,8 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
   }
 
   return (
-    <header className="sticky top-0 z-[100] border-b border-border bg-glass backdrop-blur-xl backdrop-saturate-150">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
+    <header className="sticky top-0 z-[100] px-3 pt-3">
+      <div className="glass glass-blur mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
         {/* Izquierda: Logo + Volver al foro opcional */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-4 min-w-0">
           {showBackToForum && (
@@ -97,18 +98,9 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
             href="/"
             className="group inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring min-w-0"
           >
-            <span
-              aria-hidden="true"
-              className="bg-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white font-extrabold text-sm shadow-elevated transition-transform group-hover:rotate-[-6deg] group-hover:scale-105"
-            >
-              OA
-            </span>
             <div className="min-w-0">
-              <span className="block font-display text-lg font-extrabold tracking-tight text-fg truncate">
+              <span className="block font-display text-lg font-extrabold tracking-tight text-primary truncate">
                 OpinaAnime
-              </span>
-              <span className="hidden text-xs text-fg-muted sm:block">
-                Foros entre amigos
               </span>
             </div>
           </Link>
@@ -130,13 +122,25 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
           </nav>
         </div>
 
-        {/* Derecha: Usuario, badge ADMIN, actualizar catálogo y salir */}
-        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        <button
+          type="button"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+          className="btn btn-secondary min-h-9 px-3 py-1.5 text-xs sm:hidden"
+        >
+          Menú
+          {pendingReports > 0 && (
+            <span className="rounded-md bg-danger-soft px-1.5 text-[11px] font-bold text-danger">{pendingReports}</span>
+          )}
+        </button>
+
+        {/* Derecha: Usuario, badge ADMIN, actualizar catálogo y salir (plegado en el celular) */}
+        <div className={`${menuOpen ? "flex" : "hidden"} w-full flex-col items-start gap-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-3`}>
           {isAdmin && (
             <Link href="/admin" className="btn btn-secondary min-h-9 px-3 py-1.5 text-xs sm:text-sm">
               Panel admin
               {pendingReports > 0 && (
-                <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger">
+                <span className="rounded-md bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger">
                   {pendingReports} {pendingReports === 1 ? "reporte" : "reportes"}
                 </span>
               )}
@@ -164,14 +168,14 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
           <Link
             href="/actividad"
             title="Mi actividad"
-            className="flex items-center gap-2 rounded-full border border-border bg-surface/70 py-1 pl-1 pr-3 text-xs transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+            className="flex items-center gap-2 rounded-md border border-border bg-surface/70 py-1 pl-1 pr-3 text-xs transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
           >
             <Avatar label={user.name || user.email || "?"} size="sm" />
             <span className="max-w-[130px] sm:max-w-[200px] truncate font-medium text-fg">
               {user.name || user.email}
             </span>
             {isAdmin && (
-              <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold tracking-wide text-primary border border-primary/25">
+              <span className="rounded-md bg-primary-soft px-2 py-0.5 text-[11px] font-bold tracking-wide text-primary border border-primary/25">
                 ADMIN
               </span>
             )}

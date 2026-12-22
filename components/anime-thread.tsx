@@ -99,7 +99,7 @@ function GifAttachment({ gif, onRemove }: { gif: GifResult; onRemove: () => void
         onClick={onRemove}
         aria-label="Quitar GIF"
         title="Quitar GIF"
-        className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-fg text-bg text-xs font-bold shadow-card"
+        className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-md bg-fg text-bg text-xs font-bold shadow-card"
       >
         ×
       </button>
@@ -514,7 +514,7 @@ export default function AnimeThread({
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-bold text-fg">{authorLabel}</span>
             {comment.author.id === forum.id && (
-              <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-white">
+              <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-primary-fg">
                 DUEÑO
               </span>
             )}
@@ -553,7 +553,7 @@ export default function AnimeThread({
             <button
               type="button"
               onClick={() => openReply(threadId)}
-              className="rounded-full px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+              className="rounded-md px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
             >
               Responder
             </button>
@@ -562,7 +562,7 @@ export default function AnimeThread({
                 type="button"
                 aria-expanded={reportingId === comment.id}
                 onClick={() => setReportingId(reportingId === comment.id ? null : comment.id)}
-                className="rounded-full px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-danger cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                className="rounded-md px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-danger cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
               >
                 Reportar
               </button>
@@ -577,7 +577,7 @@ export default function AnimeThread({
             onClick={() => handleDeleteComment(comment.id)}
             title="Eliminar comentario"
             aria-label="Eliminar comentario"
-            className="absolute right-2 top-2 rounded-full p-1.5 text-fg-subtle opacity-100 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring sm:opacity-0 sm:group-hover/msg:opacity-100"
+            className="absolute right-2 top-2 rounded-md p-1.5 text-fg-subtle opacity-100 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring sm:opacity-0 sm:group-hover/msg:opacity-100"
           >
             <TrashIcon className="w-4 h-4" />
           </button>
@@ -589,7 +589,7 @@ export default function AnimeThread({
   const tierBadge = (
     <span
       style={getTierBadgeStyle(item.tier)}
-      className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold border ${getTierBadgeClass(item.tier)}`}
+      className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-bold border ${getTierBadgeClass(item.tier)}`}
     >
       {item.tier ? `Tier ${item.tier}` : "Sin tier"}
     </span>
@@ -601,15 +601,15 @@ export default function AnimeThread({
       <SiteHeader user={currentUser} showBackToForum backHref={forumHref} />
 
       {/* Hero con fondo difuminado de la portada */}
-      <section className="relative overflow-hidden border-b border-border">
+      <section className="relative overflow-hidden">
         <div aria-hidden="true" className="absolute inset-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={item.imageUrl} alt="" className="h-full w-full scale-125 object-cover opacity-60 blur-3xl" />
-          <div className="absolute inset-0 bg-gradient-to-b from-bg/40 via-bg/70 to-bg" />
+          <img src={item.imageUrl} alt="" className="h-full w-full scale-125 object-cover opacity-40 blur-3xl [mask-image:linear-gradient(black_50%,transparent)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-bg/30 via-bg/50 to-transparent" />
         </div>
 
         <div className="relative mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6 sm:py-12 md:grid-cols-[240px_1fr] md:gap-10">
-          <div className="mx-auto w-full max-w-[220px] space-y-3 md:max-w-none">
+          <div className="mx-auto w-full max-w-[220px] space-y-3 md:max-w-none md:self-start">
             <div className="aspect-[2/3] overflow-hidden rounded-2xl border border-border bg-surface-subtle shadow-modal">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.imageUrl} alt={item.title} className="h-full w-full object-cover" />
@@ -628,13 +628,13 @@ export default function AnimeThread({
             )}
           </div>
 
-          <div className="flex min-w-0 flex-col justify-end">
+          <div className="flex min-w-0 flex-col">
             <div className="flex flex-wrap items-center gap-2">
               {!canModerate && (
                 <>
                   {tierBadge}
                   <span
-                    className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-semibold border ${getStatusBadgeClass(item.status)}`}
+                    className={`inline-flex items-center px-3 py-1.5 rounded-md text-xs font-semibold border ${getStatusBadgeClass(item.status)}`}
                   >
                     {statusLabels[item.status] ?? item.status}
                   </span>
@@ -651,7 +651,7 @@ export default function AnimeThread({
                       })
                     }
                     style={getTierBadgeStyle(item.tier)}
-                    className={`px-3 py-1.5 rounded-full font-bold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getTierBadgeClass(item.tier)}`}
+                    className={`px-3 py-1.5 rounded-md font-bold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getTierBadgeClass(item.tier)}`}
                     title="Cambiar Tier"
                   >
                     <option value="">Sin tier</option>
@@ -667,7 +667,7 @@ export default function AnimeThread({
                     aria-label={`Cambiar estado de ${item.title}`}
                     value={item.status}
                     onChange={(e) => handleQuickUpdate({ status: e.target.value })}
-                    className={`px-3 py-1.5 rounded-full font-semibold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getStatusBadgeClass(item.status)}`}
+                    className={`px-3 py-1.5 rounded-md font-semibold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getStatusBadgeClass(item.status)}`}
                     title="Cambiar estado"
                   >
                     <option value="RECOMMENDED">Recomendación</option>
@@ -679,7 +679,7 @@ export default function AnimeThread({
                 </>
               )}
               {item.score !== null && (
-                <span className="inline-flex items-center rounded-full border border-border-strong bg-surface px-3 py-1.5 text-xs font-bold text-fg">
+                <span className="inline-flex items-center rounded-md border border-border-strong bg-surface px-3 py-1.5 text-xs font-bold text-fg">
                   Nota {item.score}/10
                 </span>
               )}
@@ -697,6 +697,13 @@ export default function AnimeThread({
                 el {new Date(item.createdAt).toLocaleDateString("es-ES")}
               </p>
             </div>
+
+            {item.rationale && (
+              <div className="mt-5 max-w-2xl">
+                <h2 className="text-sm font-bold text-primary">¿Por qué lo recomienda {item.author.name}?</h2>
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-base leading-relaxed text-fg">{item.rationale}</p>
+              </div>
+            )}
 
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <button
@@ -847,23 +854,12 @@ export default function AnimeThread({
           </div>
         )}
 
-        <div className={`grid gap-5 ${item.adminReview && item.rationale ? "md:grid-cols-2" : ""}`}>
-          {/* Fundamento original (los animes agregados por el dueño no llevan) */}
-          {item.rationale && (
-          <article className="card p-5 sm:p-6">
-            <h2 className="text-xs uppercase tracking-wider text-fg-muted font-bold">
-              ¿Por qué lo recomienda {item.author.name}?
-            </h2>
-            <p className="mt-3 text-fg text-base leading-relaxed whitespace-pre-wrap">
-              {item.rationale}
-            </p>
-          </article>
-          )}
+        <div>
 
           {/* Reseña final */}
           {item.adminReview && (
-            <article className="relative overflow-hidden rounded-[1.25rem] p-px shadow-elevated bg-brand">
-              <div className="h-full rounded-[calc(1.25rem-1px)] bg-surface p-5 sm:p-6">
+            <article className="rounded-lg border-l-4 border-primary bg-surface text-fg">
+              <div className="p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <h2 className="text-sm sm:text-base font-extrabold text-fg">Reseña final</h2>
@@ -871,7 +867,7 @@ export default function AnimeThread({
                   {item.tier && (
                     <span
                       style={getTierBadgeStyle(item.tier)}
-                      className={`text-xs px-3 py-1 rounded-full border font-bold ${getTierBadgeClass(item.tier)}`}
+                      className={`text-xs px-3 py-1 rounded-md border font-bold ${getTierBadgeClass(item.tier)}`}
                     >
                       Reseña final: Tier {item.tier}
                     </span>

@@ -206,7 +206,7 @@ export default function AnimeSearch({ onSelectAnime, forumId, onDuplicate, disab
 
       {/* Resultados desplegables */}
       {results.length > 0 && (
-        <div className="absolute left-0 right-0 z-50 mt-2 max-h-80 overflow-y-auto rounded-xl border border-border-strong bg-surface shadow-modal">
+        <div className="absolute left-0 right-0 z-50 mt-2 max-h-80 overflow-y-auto rounded-xl border border-border-strong bg-surface-elevated shadow-modal">
           <div className="p-1.5 space-y-1">
             {results.map((anime) => (
               <button

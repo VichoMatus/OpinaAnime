@@ -141,9 +141,10 @@ export async function listForumItems(ownerId: string, viewerId: string) {
       _count: { select: { comments: true, votes: true, dislikes: true } },
       votes: { where: { userId: viewerId }, select: { id: true } },
       dislikes: { where: { userId: viewerId }, select: { id: true } },
+      comments: { orderBy: { createdAt: "desc" }, take: 1, select: { body: true, author: { select: publicUserSelect } } },
     },
   });
-  return items.map(({ _count, votes, dislikes, author, ...item }) => ({
+  return items.map(({ _count, votes, dislikes, comments, author, ...item }) => ({
     ...item,
     author: toPublicUser(author),
     commentsCount: _count.comments,
@@ -151,5 +152,6 @@ export async function listForumItems(ownerId: string, viewerId: string) {
     hasVoted: votes.length > 0,
     dislikesCount: _count.dislikes,
     hasDisliked: dislikes.length > 0,
+    lastComment: comments[0] ? { author: toPublicUser(comments[0].author).name, body: comments[0].body } : null,
   }));
 }

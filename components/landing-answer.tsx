@@ -28,7 +28,7 @@ export default function LandingAnswer() {
           className="h-44 w-32 shrink-0 rounded-2xl object-cover shadow-elevated sm:h-64 sm:w-44"
         />
         <div aria-live="polite" className="min-w-0 self-center">
-          <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-bold ${getStatusBadgeClass(step.status)}`}>
+          <span className={`inline-flex rounded-md border px-3 py-1 text-xs font-bold ${getStatusBadgeClass(step.status)}`}>
             {STATUS_LABELS[step.status]}
           </span>
           <h3 className="mt-2 text-xl font-extrabold leading-tight sm:text-3xl">{COVERS.hunter.title}</h3>

@@ -87,8 +87,8 @@ export default function LandingHero({ googleEnabled }: { googleEnabled: boolean 
       </div>
 
       <div className="relative min-w-0 lg:pb-8">
-        <div className="overflow-hidden rounded-3xl border border-border bg-surface shadow-modal lg:rotate-1">
-          <div className="bg-brand flex items-center gap-3 px-4 py-4 text-white sm:px-6">
+        <div className="overflow-hidden rounded-3xl border border-border bg-surface shadow-modal">
+          <div className="bg-brand flex items-center gap-3 px-4 py-4 text-primary-fg sm:px-6">
             <p className="min-w-0 flex-1 truncate font-display text-xl font-extrabold sm:text-2xl">
               Foro de {username || "tu nombre"}
             </p>
@@ -126,8 +126,8 @@ export default function LandingHero({ googleEnabled }: { googleEnabled: boolean 
                         aria-pressed={hasVoted}
                         aria-label={`Me gusta la recomendación de ${post.anime.title}`}
                         onClick={() => setLiked((prev) => (hasVoted ? prev.filter((a) => a !== post.author) : [...prev, post.author]))}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                          hasVoted ? "bg-brand text-white" : "bg-surface-subtle hover:text-fg"
+                        className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                          hasVoted ? "bg-brand text-primary-fg" : "bg-surface-subtle hover:text-fg"
                         }`}
                       >
                         <ThumbsUpIcon className="h-4 w-4" />
@@ -147,7 +147,7 @@ export default function LandingHero({ googleEnabled }: { googleEnabled: boolean 
         </div>
 
         <p
-          className="landing-arrive absolute -bottom-5 right-3 flex items-center gap-2 rounded-full border border-border bg-surface-elevated py-1.5 pl-1.5 pr-4 text-sm shadow-elevated lg:-right-3 lg:bottom-0"
+          className="landing-arrive absolute -bottom-5 right-3 flex items-center gap-2 rounded-md border border-border bg-surface-elevated py-1.5 pl-1.5 pr-4 text-sm shadow-elevated lg:-right-3 lg:bottom-0"
           style={{ animationDelay: "1.1s" }}
         >
           <Avatar label="mika" size="sm" />

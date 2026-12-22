@@ -33,6 +33,8 @@ test("el acceso de prueba inicia y cierra sesión, y permite ver la contraseña"
   await loginPassword.fill(E2E_PASSWORD);
   await loginPassword.press("Enter");
   await expect(page).toHaveURL("/", { timeout: 30_000 });
+  const menu = page.getByRole("button", { name: /^Menú/ });
+  if (await menu.isVisible()) await menu.click();
   await expect(page.getByRole("button", { name: /cerrar sesión/i })).toBeVisible();
 
   await page.getByRole("button", { name: /cerrar sesión/i }).click();

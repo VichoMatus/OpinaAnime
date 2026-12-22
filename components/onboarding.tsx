@@ -35,7 +35,7 @@ export default function Onboarding({ username: initialUsername, next, suggested 
         <div className="mb-6 flex items-center gap-3">
           <span
             aria-hidden="true"
-            className="bg-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-extrabold text-white shadow-elevated"
+            className="bg-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl font-display text-lg font-extrabold text-primary-fg shadow-elevated"
           >
             OA
           </span>
@@ -241,7 +241,7 @@ function AnimeStep({ next }: { next: string }) {
                 {anime.tier && (
                   <span
                     style={getTierBadgeStyle(anime.tier)}
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${getTierBadgeClass(anime.tier)}`}
+                    className={`shrink-0 rounded-md border px-2.5 py-1 text-xs font-bold ${getTierBadgeClass(anime.tier)}`}
                   >
                     Tier {anime.tier}
                   </span>

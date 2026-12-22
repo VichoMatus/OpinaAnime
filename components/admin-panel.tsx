@@ -338,25 +338,25 @@ export default function AdminPanel({
           <div role="tablist" aria-label="Secciones del panel" className="segmented">
             <button type="button" role="tab" aria-selected={tab === "users"} onClick={() => setTab("users")} className="segmented-item">
               Usuarios
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "users" ? "bg-brand text-white" : "bg-surface text-fg-subtle"}`}>
+              <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${tab === "users" ? "bg-brand text-primary-fg" : "bg-surface text-fg-subtle"}`}>
                 {users.length}
               </span>
             </button>
             <button type="button" role="tab" aria-selected={tab === "forums"} onClick={() => setTab("forums")} className="segmented-item">
               Foros
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "forums" ? "bg-brand text-white" : "bg-surface text-fg-subtle"}`}>
+              <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${tab === "forums" ? "bg-brand text-primary-fg" : "bg-surface text-fg-subtle"}`}>
                 {forums.length}
               </span>
             </button>
             <button type="button" role="tab" aria-selected={tab === "comments"} onClick={() => setTab("comments")} className="segmented-item">
               Comentarios
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "comments" ? "bg-brand text-white" : "bg-surface text-fg-subtle"}`}>
+              <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${tab === "comments" ? "bg-brand text-primary-fg" : "bg-surface text-fg-subtle"}`}>
                 {commentsTotal}
               </span>
             </button>
             <button type="button" role="tab" aria-selected={tab === "reports"} onClick={() => setTab("reports")} className="segmented-item">
               Reportes
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tab === "reports" ? "bg-brand text-white" : reports.length ? "bg-danger-soft text-danger" : "bg-surface text-fg-subtle"}`}>
+              <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${tab === "reports" ? "bg-brand text-primary-fg" : reports.length ? "bg-danger-soft text-danger" : "bg-surface text-fg-subtle"}`}>
                 {reports.length}
               </span>
             </button>
@@ -382,7 +382,7 @@ export default function AdminPanel({
                   onChange={(e) => setUserQuery(e.target.value)}
                   placeholder="Buscar por nombre, usuario o correo..."
                   aria-label="Buscar usuarios"
-                  className="field rounded-full py-2.5 pl-10 text-sm"
+                  className="field rounded-md py-2.5 pl-10 text-sm"
                 />
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-subtle">
                   <SearchIcon className="h-4 w-4" />
@@ -444,7 +444,7 @@ export default function AdminPanel({
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="truncate font-bold">{user.name || <span className="italic text-fg-muted">Sin nombre</span>}</span>
                               {user.role === "ADMIN" && (
-                                <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-white">ADMIN</span>
+                                <span className="bg-brand rounded-md px-1.5 py-px text-[10px] font-bold tracking-wide text-primary-fg">ADMIN</span>
                               )}
                               {user.isOwner && (
                                 <span className="rounded-md border border-border px-1.5 py-px text-[10px] font-bold tracking-wide text-fg-muted">PRINCIPAL</span>
@@ -485,7 +485,7 @@ export default function AdminPanel({
                           disabled={locked || busy}
                           onChange={(e) => changeRole(user, e.target.value as "ADMIN" | "USER")}
                           title={locked ? "No se puede cambiar el rol de esta cuenta" : "Cambiar rol"}
-                          className="select rounded-full py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                          className="select rounded-md py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <option value="USER">Usuario</option>
                           <option value="ADMIN">Admin</option>
@@ -525,7 +525,7 @@ export default function AdminPanel({
                 onChange={(e) => setForumQuery(e.target.value)}
                 placeholder="Buscar por dueño o miembro..."
                 aria-label="Buscar foros"
-                className="field rounded-full py-2.5 pl-10 text-sm"
+                className="field rounded-md py-2.5 pl-10 text-sm"
               />
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-subtle">
                 <SearchIcon className="h-4 w-4" />
@@ -598,7 +598,7 @@ export default function AdminPanel({
                 onChange={(e) => setCommentQuery(e.target.value)}
                 placeholder="Buscar por texto, autor, anime o foro..."
                 aria-label="Buscar comentarios"
-                className="field rounded-full py-2.5 pl-10 text-sm"
+                className="field rounded-md py-2.5 pl-10 text-sm"
               />
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-subtle">
                 <SearchIcon className="h-4 w-4" />
@@ -656,7 +656,7 @@ export default function AdminPanel({
                         onClick={() => deleteComment(comment)}
                         title="Eliminar comentario"
                         aria-label={`Eliminar comentario de ${authorLabel}`}
-                        className="self-start rounded-full p-2 text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                        className="self-start rounded-md p-2 text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
                       >
                         <TrashIcon className="h-4 w-4" />
                       </button>

@@ -183,6 +183,8 @@ test("un comentario reportado le llega solo al admin, que lo descarta o lo elimi
   await login(page, EMAILS.admin);
   const row = (text: string) => page.getByRole("listitem").filter({ hasText: `${text} ${title}` });
   await expect(row("Segundo").first()).toContainText("Cuenta el final", { timeout: 30_000 });
+  const menu = page.getByRole("button", { name: /^Menú/ });
+  if (await menu.isVisible()) await menu.click();
   await expect(page.getByRole("link", { name: /Panel admin \d+ reporte/ })).toBeVisible();
 
   await row("Primero").getByRole("button", { name: "Descartar reporte" }).click();
@@ -210,7 +212,6 @@ test("cada quien ve su rol en el foro y solo el dueño y el admin del sitio lo a
     await expect(page.getByText(role)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("link", { name: "Administrar mi foro" })).toHaveCount(email === EMAILS.tester ? 1 : 0);
     await expect(page.getByRole("heading", { name: /^Invitar (a mi foro|al foro de tester)$/ })).toHaveCount(controls ? 1 : 0);
-    expect((await page.getByRole("combobox", { name: /^Asignar Tier a/ }).count()) > 0).toBe(controls);
   }
 });
 
@@ -230,9 +231,9 @@ test("un miembro de otro foro administra el suyo aunque esté vacío, y el admin
   const title = `Propio ${Date.now()}`;
   const { id } = await (await mika.post("/api/recommendations", { data: { title, imageUrl: IMAGE, status: "WATCHING" } })).json();
   const url = `/api/recommendations/${id}`;
-  await page.reload();
+  await page.goto(`/anime/${id}`);
   await page.getByRole("combobox", { name: `Cambiar estado de ${title}` }).selectOption("COMPLETED");
-  await page.getByRole("combobox", { name: `Asignar Tier a ${title}` }).selectOption("A");
+  await page.getByRole("combobox", { name: `Cambiar Tier de ${title}` }).selectOption("A");
   await expect.poll(async () => (await (await mika.patch(url, { data: {} })).json()).tier).toBe("A");
 
   // El dueño de otro foro no puede; el admin del sitio sí.

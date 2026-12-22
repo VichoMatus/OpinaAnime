@@ -11,13 +11,11 @@ import AnimeSearch, { CatalogAnime } from "@/components/anime-search";
 import Avatar from "@/components/avatar";
 import TierList, { Tier } from "@/components/tier-list";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
-import { MessageSquareIcon, TrashIcon, ThumbsUpIcon, ThumbsDownIcon, SearchIcon } from "@/components/icons";
+import { MessageSquareIcon, ThumbsUpIcon, SearchIcon } from "@/components/icons";
 import {
   RATIONALE_MAX,
   RATIONALE_MIN,
   STATUS_LABELS,
-  getStatusBadgeClass,
-  recommendationDeleteBlock,
   validateRationale,
 } from "@/lib/community";
 import type { ForumInfo, ForumLink } from "@/lib/forum";
@@ -53,6 +51,7 @@ export interface ForumRecommendation {
   hasVoted: boolean;
   dislikesCount?: number;
   hasDisliked?: boolean;
+  lastComment?: { author: string; body: string } | null;
 }
 
 interface DashboardProps {
@@ -116,54 +115,6 @@ export default function Dashboard({
     setSelectedAnime(null);
     setRationale("");
     setFormError("");
-  }
-
-  // Actualización rápida de categoría (status) y tier desde la tarjeta (dueño del foro)
-  async function handleQuickUpdate(
-    id: string,
-    updates: { tier?: Tier | null; status?: string }
-  ) {
-    const target = items.find((it) => it.id === id);
-    if (!target) return;
-
-    const prevTier = target.tier;
-    const prevStatus = target.status;
-    setActionAlert(null);
-
-    setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, ...updates } : it))
-    );
-
-    try {
-      const res = await fetch(`/api/recommendations/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        setActionAlert({
-          text: errorData.error || "No se pudo actualizar el estado del anime.",
-          type: "error",
-        });
-        setItems((prev) =>
-          prev.map((it) =>
-            it.id === id ? { ...it, tier: prevTier, status: prevStatus } : it
-          )
-        );
-      }
-    } catch {
-      setActionAlert({
-        text: "Error de conexión al actualizar el anime.",
-        type: "error",
-      });
-      setItems((prev) =>
-        prev.map((it) =>
-          it.id === id ? { ...it, tier: prevTier, status: prevStatus } : it
-        )
-      );
-    }
   }
 
   async function handleToggleVote(id: string) {
@@ -300,36 +251,6 @@ export default function Dashboard({
     handleResetSelection();
   }
 
-  async function handleDeleteRecommendation(id: string) {
-    const confirmMessage = canModerate
-      ? "¿Eliminar este anime del foro? Se borrará también todo su debate."
-      : "¿Seguro que deseas eliminar tu recomendación?";
-
-    if (!window.confirm(confirmMessage)) return;
-    setActionAlert(null);
-
-    try {
-      const res = await fetch(`/api/recommendations/${id}`, {
-        method: "DELETE",
-      });
-
-      if (res.ok) {
-        setItems(items.filter((item) => item.id !== id));
-      } else {
-        const data = await res.json();
-        setActionAlert({
-          text: data.error || "No se pudo eliminar la recomendación.",
-          type: "error",
-        });
-      }
-    } catch {
-      setActionAlert({
-        text: "Error de conexión al intentar eliminar la recomendación.",
-        type: "error",
-      });
-    }
-  }
-
   // Filtrado y ordenamiento en tiempo real para el Foro
   let processedItems = items.filter((item) => {
     if (statusFilter === "ALL") return true;
@@ -386,15 +307,9 @@ export default function Dashboard({
   });
 
   const watchingItems = items.filter((item) => item.status === "WATCHING");
-  const featured = [...items]
-    .sort((a, b) => b.votesCount - a.votesCount || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 3);
-
-  const stats = [
-    { label: "Recomendaciones", value: items.filter((i) => i.status === RECOMMENDED_FILTER).length, color: "text-primary" },
-    { label: "Viendo ahora", value: watchingItems.length, color: "text-info" },
-    { label: "Terminados", value: items.filter((i) => i.status === "COMPLETED").length, color: "text-success" },
-  ];
+  // Destacado: la recomendación pendiente con más votos (o el anime más votado del foro).
+  const byVotes = [...items].sort((a, b) => b.votesCount - a.votesCount);
+  const spotlight = byVotes.find((item) => item.status === RECOMMENDED_FILTER) ?? byVotes[0];
 
   const tabs: { id: typeof activeTab; label: string; count?: number }[] = [
     { id: "foro", label: "Foro de Debate", count: items.length },
@@ -409,81 +324,58 @@ export default function Dashboard({
 
       {/* Contenido Principal */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
-        {/* Hero */}
-        <section className="card relative isolate mb-8 overflow-hidden p-6 sm:p-10">
-          <div
-            aria-hidden="true"
-            className="bg-brand pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
-          />
-          <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-xs font-semibold text-fg-muted">
-                {isOwner
-                  ? "Tu foro privado · tú lo administras"
-                  : canModerate
-                    ? `Foro de ${forum.name} · lo administras como admin del sitio`
-                    : `Foro de ${forum.name} · eres miembro`}
-              </span>
-              <h1 className="mt-4 text-3xl sm:text-5xl font-extrabold text-fg tracking-tight leading-[1.1]">
-                {isOwner
-                  ? "¿Qué anime vas a ver después?"
-                  : `Recomiéndale algo a ${forum.name} y únete al debate`}
-              </h1>
-              <p className="mt-3 text-sm sm:text-lg text-fg-muted max-w-xl">
-                {isOwner
-                  ? "Revisa lo que te recomiendan tus amigos, ordenado por los que tienen más me gusta."
-                  : "Busca un anime, cuéntale por qué vale la pena verlo y dale me gusta a las recomendaciones que más te convenzan."}
-              </p>
-
-              {isOwner && (
-                <Link href="/ajustes" className="btn btn-secondary mt-5">
-                  Administrar mi foro
-                </Link>
-              )}
-
-              <dl className="mt-6 flex flex-wrap gap-3">
-                {stats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-2xl border border-border bg-surface/70 px-4 py-2.5"
-                  >
-                    <dt className="text-xs font-medium text-fg-muted">{stat.label}</dt>
-                    <dd className={`font-display text-2xl font-extrabold ${stat.color}`}>{stat.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            {/* Pósters destacados en abanico */}
-            {featured.length > 0 && (
-              <div className="relative hidden h-64 w-80 shrink-0 md:block" aria-hidden="true">
-                {featured.map((item, index) => {
-                  const transforms = [
-                    "left-24 top-0 z-30 rotate-0",
-                    "left-4 top-6 z-20 -rotate-[10deg]",
-                    "left-44 top-6 z-10 rotate-[10deg]",
-                  ];
-                  return (
-                    <Link
-                      key={item.id}
-                      href={`/anime/${item.id}`}
-                      tabIndex={-1}
-                      className={`absolute h-56 w-36 overflow-hidden rounded-2xl border-2 border-surface shadow-modal transition-transform duration-300 hover:-translate-y-2 ${transforms[index]}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
-                    </Link>
-                  );
-                })}
-              </div>
+        {/* Encabezado del foro y destacado */}
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {isOwner ? "¿Qué anime vas a ver después?" : `Recomiéndale algo a ${forum.name} y únete al debate`}
+            </h1>
+            <p className="mt-1 text-sm text-fg-muted">
+              {isOwner
+                ? "Tu foro privado · tú lo administras"
+                : canModerate
+                  ? `Foro de ${forum.name} · lo administras como admin del sitio`
+                  : `Foro de ${forum.name} · eres miembro`}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canRecommend && (
+              <a href="#agregar" className="btn btn-secondary">
+                {isOwner ? "Agregar un anime" : "Recomendar un anime"}
+              </a>
+            )}
+            {isOwner && (
+              <Link href="/ajustes" className="btn btn-ghost">
+                Administrar mi foro
+              </Link>
             )}
           </div>
-        </section>
+        </div>
 
-        {/* Layout de 2 columnas en desktop: Panel de recomendar + Feed principal */}
-        <div className="grid gap-8 lg:grid-cols-[340px_1fr] items-start">
-          {/* Columna Lateral: Recomendar un anime */}
-          <aside className="space-y-5">
+        {spotlight && (
+          <section aria-label="Lo más votado" className="glass relative mb-10 overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={spotlight.imageUrl} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-2xl" />
+            <div className="relative flex items-center gap-4 p-4 sm:gap-10 sm:p-10">
+              <div className="min-w-0 flex-1">
+                <h2 className="line-clamp-3 text-2xl font-extrabold leading-tight tracking-tight sm:text-5xl">{spotlight.title}</h2>
+                <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-fg-muted sm:text-base">
+                  <strong className="text-fg">{spotlight.author.name}</strong>
+                  {spotlight.rationale ? `: ${spotlight.rationale}` : " lo agregó a este foro."}
+                </p>
+                <Link href={`/anime/${spotlight.id}`} className="btn btn-primary mt-5">
+                  Entrar al debate
+                </Link>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={spotlight.imageUrl} alt="" className="aspect-[2/3] w-28 shrink-0 rounded-md object-cover shadow-modal sm:w-56" />
+            </div>
+          </section>
+        )}
+
+        <div className="flex flex-col gap-10">
+          {/* Agregar, foros e invitación: abajo, salvo en un foro vacío */}
+          <aside id="agregar" className={`grid scroll-mt-24 items-start gap-5 md:grid-cols-2 lg:grid-cols-3 ${items.length ? "order-last" : ""}`}>
             {canRecommend && (
             <div className="card relative z-10 p-5 sm:p-6 shadow-elevated">
               <div className="mb-4 flex items-start gap-3">
@@ -550,9 +442,9 @@ export default function Dashboard({
                       placeholder="Cuéntanos qué lo hace especial, su ambiente o por qué engancha, sin spoilers."
                       className="field resize-none"
                     />
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true">
+                    <div className="h-1 w-full overflow-hidden rounded-md bg-surface-subtle" aria-hidden="true">
                       <div
-                        className="bg-brand h-full rounded-full transition-all"
+                        className="bg-brand h-full rounded-md transition-all"
                         style={{ width: `${Math.min(100, (rationale.trim().length / RATIONALE_MIN) * 100)}%` }}
                       />
                     </div>
@@ -627,8 +519,8 @@ export default function Dashboard({
                     <span>{tab.label}</span>
                     {tab.count !== undefined && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                          activeTab === tab.id ? "bg-brand text-white" : "bg-surface text-fg-subtle"
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                          activeTab === tab.id ? "bg-brand text-primary-fg" : "bg-surface text-fg-subtle"
                         }`}
                       >
                         {tab.count}
@@ -680,7 +572,7 @@ export default function Dashboard({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="Buscar por título o quién lo recomendó..."
                         aria-label="Buscar anime en el debate"
-                        className="field rounded-full pl-10 pr-9 py-2.5 text-sm"
+                        className="field rounded-md pl-10 pr-9 py-2.5 text-sm"
                       />
                       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-subtle">
                         <SearchIcon className="h-4 w-4" />
@@ -689,7 +581,7 @@ export default function Dashboard({
                         <button
                           type="button"
                           onClick={() => setSearchQuery("")}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full px-2 py-0.5 text-xs font-semibold text-fg-muted hover:text-fg hover:bg-surface-subtle"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-0.5 text-xs font-semibold text-fg-muted hover:text-fg hover:bg-surface-subtle"
                           title="Limpiar búsqueda"
                           aria-label="Limpiar búsqueda"
                         >
@@ -716,7 +608,7 @@ export default function Dashboard({
                           id={sortSelectId}
                           value={sortBy}
                           onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                          className="select rounded-full w-full min-w-0 flex-1 sm:w-auto sm:flex-initial"
+                          className="select rounded-md w-full min-w-0 flex-1 sm:w-auto sm:flex-initial"
                         >
                           <option value="votados">Más votados / apoyados</option>
                           <option value="recientes">Más recientes</option>
@@ -750,8 +642,8 @@ export default function Dashboard({
                         >
                           <span>{tab.label}</span>
                           <span
-                            className={`rounded-full px-1.5 text-[11px] ${
-                              isSelected ? "bg-white/25 text-white" : "bg-surface-subtle text-fg-subtle"
+                            className={`rounded-md px-1.5 text-[11px] ${
+                              isSelected ? "bg-black/15 text-primary-fg" : "bg-surface-subtle text-fg-subtle"
                             }`}
                           >
                             {count}
@@ -797,203 +689,75 @@ export default function Dashboard({
                     )}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                    {processedItems.map((item) => {
-                      const isAuthor = item.authorId === user.id;
-                      const canDelete =
-                        canModerate ||
-                        (isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: item.commentsCount }));
-                      const authorLabel = item.author.name;
-
-                      return (
-                        <article
-                          key={item.id}
-                          className="card card-hover group flex flex-col overflow-hidden"
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {processedItems.map((item) => (
+                      <article key={item.id} className="group flex min-w-0 glass items-start gap-4 p-3 sm:gap-5 sm:p-4">
+                        <Link
+                          href={`/anime/${item.id}`}
+                          className="relative block aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-md bg-surface-elevated sm:w-44 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                          {/* Póster con overlay */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={item.imageUrl} alt={item.title} className="h-full w-full object-cover transition-opacity group-hover:opacity-75" />
+                          {item.tier && (
+                            <span
+                              style={getTierBadgeStyle(item.tier)}
+                              title={`Tier ${item.tier}`}
+                              className="absolute left-0 top-0 rounded-br-md px-2.5 py-1 text-sm font-extrabold"
+                            >
+                              {item.tier}
+                            </span>
+                          )}
+                          {item.status !== RECOMMENDED_FILTER && (
+                            <span className="absolute bottom-0 left-0 rounded-tr-md bg-overlay-strong px-2 py-1 text-[11px] font-bold">
+                              {statusLabels[item.status] ?? item.status}
+                              {item.score !== null && `, ${item.score}/10`}
+                            </span>
+                          )}
+                        </Link>
+                        <div className="flex min-w-0 flex-1 flex-col self-stretch">
+                        <h3 className="text-base font-bold leading-snug sm:text-xl">
+                          <Link href={`/anime/${item.id}`} className="hover:text-primary">
+                            {item.title}
+                          </Link>
+                        </h3>
+                        <p className="mt-0.5 truncate text-sm text-fg-subtle">de {item.author.name}</p>
+                        {(item.rationale || item.adminReview) && (
+                          <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-fg-muted">
+                            {item.rationale || item.adminReview}
+                          </p>
+                        )}
+                        {item.lastComment && (
                           <Link
                             href={`/anime/${item.id}`}
-                            className="relative block aspect-[4/5] overflow-hidden bg-surface-subtle focus-visible:outline-2 focus-visible:outline-ring"
+                            className="mt-3 line-clamp-2 break-words border-l-2 border-primary pl-3 text-sm text-fg-subtle hover:text-fg"
                           >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={item.imageUrl}
-                              alt={item.title}
-                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                            />
-                            <div
-                              aria-hidden="true"
-                              className="absolute inset-0 bg-gradient-to-t from-overlay-strong via-overlay/30 to-transparent"
-                            />
-
-                            <div className="absolute left-3 right-3 top-3 flex items-start justify-between gap-2">
-                              {item.tier ? (
-                                <span
-                                  style={getTierBadgeStyle(item.tier)}
-                                  className={`flex h-9 w-9 items-center justify-center rounded-xl border text-base font-extrabold shadow-elevated ${getTierBadgeClass(item.tier)}`}
-                                  title={`Tier ${item.tier}`}
-                                >
-                                  {item.tier}
-                                </span>
-                              ) : (
-                                <span />
-                              )}
-                              {(item.score !== null || item.adminReview) && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-overlay-strong px-2.5 py-1 text-[11px] font-semibold text-tier-fg backdrop-blur-md">
-                                  {[item.score !== null && `${item.score}/10`, item.adminReview && "Reseña"]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="absolute inset-x-0 bottom-0 p-4">
-                              <span className="inline-flex rounded-full bg-overlay px-2.5 py-0.5 text-[11px] font-semibold text-tier-fg backdrop-blur-md">
-                                {statusLabels[item.status] ?? item.status}
-                              </span>
-                              <h3 className="mt-2 font-display text-xl font-extrabold leading-tight text-tier-fg line-clamp-2 drop-shadow">
-                                {item.title}
-                              </h3>
-                            </div>
+                            <strong className="text-fg-muted">{item.lastComment.author}:</strong> {item.lastComment.body || "envió un GIF"}
                           </Link>
-
-                          {/* Cuerpo */}
-                          <div className="flex flex-1 flex-col p-4">
-                            <div className="flex items-center gap-2 text-xs text-fg-muted">
-                              <Avatar label={authorLabel} size="sm" />
-                              <span className="min-w-0 truncate">
-                                <span className="font-semibold text-fg">{authorLabel}</span>
-                                {item.author.id && (
-                                  <> · {new Date(item.createdAt).toLocaleDateString("es-ES")}</>
-                                )}
-                              </span>
-                            </div>
-
-                            <p className="mt-3 text-sm leading-relaxed text-fg-muted line-clamp-3">
-                              {item.rationale || item.adminReview || `Agregado por ${authorLabel}.`}
-                            </p>
-
-                            {canModerate && (
-                              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                                <select
-                                  aria-label={`Asignar Tier a ${item.title}`}
-                                  value={item.tier ?? ""}
-                                  onChange={(e) =>
-                                    handleQuickUpdate(item.id, {
-                                      tier: (e.target.value as Tier) || null,
-                                    })
-                                  }
-                                  style={getTierBadgeStyle(item.tier)}
-                                  className={`px-2.5 py-1 rounded-full font-bold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getTierBadgeClass(
-                                    item.tier
-                                  )}`}
-                                  title="Asignar Tier"
-                                >
-                                  <option value="">Sin tier</option>
-                                  <option value="S">Tier S</option>
-                                  <option value="A">Tier A</option>
-                                  <option value="B">Tier B</option>
-                                  <option value="C">Tier C</option>
-                                  <option value="D">Tier D</option>
-                                  <option value="E">Tier E</option>
-                                </select>
-
-                                <select
-                                  aria-label={`Cambiar estado de ${item.title}`}
-                                  value={item.status}
-                                  onChange={(e) =>
-                                    handleQuickUpdate(item.id, {
-                                      status: e.target.value,
-                                    })
-                                  }
-                                  className={`px-2.5 py-1 rounded-full font-semibold text-xs border cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${getStatusBadgeClass(
-                                    item.status
-                                  )}`}
-                                  title="Cambiar estado"
-                                >
-                                  <option value="RECOMMENDED">Recomendación</option>
-                                  <option value="PENDING">Lo veré</option>
-                                  <option value="WATCHING">Viendo</option>
-                                  <option value="COMPLETED">Terminado</option>
-                                  <option value="DROPPED">Descartado</option>
-                                </select>
-                              </div>
-                            )}
-
-                            {/* Pie: votos, comentarios, debate */}
-                            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-4 text-xs sm:text-sm">
-                              <div className="flex min-w-0 items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleVote(item.id)}
-                                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 font-semibold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-ring ${
-                                    item.hasVoted
-                                      ? "bg-brand text-white shadow-card"
-                                      : "bg-surface-subtle text-fg-muted hover:text-fg"
-                                  }`}
-                                  title={item.hasVoted ? "Quitar mi voto" : "Apoyar esta recomendación"}
-                                >
-                                  <ThumbsUpIcon className="w-4 h-4" />
-                                  <span>
-                                    {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
-                                  </span>
-                                </button>
-
-                                <Link
-                                  href={item.hasDisliked ? `/anime/${item.id}` : `/anime/${item.id}?dislike=1`}
-                                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-1.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
-                                    item.hasDisliked
-                                      ? "bg-danger-soft text-danger"
-                                      : "text-fg-muted hover:text-fg hover:bg-surface-subtle"
-                                  }`}
-                                  title={
-                                    item.hasDisliked
-                                      ? "Marcaste No me gusta. Entra al debate para quitarlo."
-                                      : "No me gusta (tendrás que dejar un comentario)"
-                                  }
-                                  aria-label={`No me gusta: ${item.dislikesCount ?? 0}`}
-                                >
-                                  <ThumbsDownIcon className="w-4 h-4" />
-                                  <span>{item.dislikesCount ?? 0}</span>
-                                </Link>
-
-                                <Link
-                                  href={`/anime/${item.id}`}
-                                  className="inline-flex items-center gap-1 rounded-full px-2 py-1.5 font-medium text-fg-muted hover:text-fg hover:bg-surface-subtle transition-colors focus-visible:outline-2 focus-visible:outline-ring"
-                                  title={`${item.commentsCount} ${item.commentsCount === 1 ? "comentario" : "comentarios"}`}
-                                >
-                                  <MessageSquareIcon className="w-4 h-4" />
-                                  <span>{item.commentsCount}</span>
-                                </Link>
-
-                                {canDelete && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteRecommendation(item.id)}
-                                    title="Eliminar recomendación"
-                                    aria-label={`Eliminar recomendación de ${item.title}`}
-                                    className="rounded-full p-2 text-fg-subtle hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
-                                  >
-                                    <TrashIcon className="w-4 h-4" />
-                                  </button>
-                                )}
-                              </div>
-
-                              <Link
-                                href={`/anime/${item.id}`}
-                                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-1 text-xs font-bold text-primary hover:text-primary-hover transition-colors focus-visible:outline-2 focus-visible:outline-ring"
-                              >
-                                <span>Entrar al debate</span>
-                              </Link>
-                            </div>
-                          </div>
-                        </article>
-                      );
-                    })}
+                        )}
+                        <div className="mt-auto flex items-center gap-3 pt-2 text-xs font-semibold text-fg-muted">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleVote(item.id)}
+                            aria-pressed={item.hasVoted}
+                            title={item.hasVoted ? "Quitar mi voto" : "Apoyar esta recomendación"}
+                            className={`inline-flex items-center gap-1.5 py-1 focus-visible:outline-2 focus-visible:outline-ring ${item.hasVoted ? "text-primary" : "hover:text-fg"}`}
+                          >
+                            <ThumbsUpIcon className="h-4 w-4" />
+                            {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
+                          </button>
+                          <span className="inline-flex items-center gap-1.5" title="Comentarios">
+                            <MessageSquareIcon className="h-4 w-4" />
+                            {item.commentsCount}
+                          </span>
+                        </div>
+                        </div>
+                      </article>
+                    ))}
                   </div>
                 )}
               </div>
             )}
+
 
             {/* PESTAÑA 2: Viendo Actualmente */}
             {activeTab === "viendo" && (
@@ -1042,7 +806,7 @@ export default function Dashboard({
                             </Link>
 
                             <div className="flex min-w-0 flex-col justify-center sm:justify-end">
-                              <span className="inline-flex w-fit rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
+                              <span className="inline-flex w-fit rounded-md bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary">
                                 En curso con el grupo
                               </span>
                               <h3
@@ -1066,11 +830,11 @@ export default function Dashboard({
                                 </p>
                               )}
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg-muted">
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg-muted">
                                   <MessageSquareIcon className="h-4 w-4" />
                                   {spotlight.commentsCount} {spotlight.commentsCount === 1 ? "opinión" : "opiniones"}
                                 </span>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg-muted">
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-fg-muted">
                                   <ThumbsUpIcon className="h-4 w-4" />
                                   {spotlight.votesCount} {spotlight.votesCount === 1 ? "voto" : "votos"}
                                 </span>
@@ -1112,7 +876,7 @@ export default function Dashboard({
                                     className="absolute inset-0 bg-gradient-to-t from-overlay-strong via-overlay/25 to-transparent"
                                   />
                                   <div className="absolute left-2.5 right-2.5 top-2.5 flex items-start justify-between gap-2">
-                                    <span className="inline-flex rounded-full bg-overlay-strong px-2.5 py-1 text-[11px] font-bold text-tier-fg backdrop-blur-md">
+                                    <span className="inline-flex rounded-md bg-overlay-strong px-2.5 py-1 text-[11px] font-bold text-tier-fg backdrop-blur-md">
                                       Viendo
                                     </span>
                                     {item.tier && (

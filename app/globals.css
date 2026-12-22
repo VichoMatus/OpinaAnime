@@ -1,39 +1,38 @@
 @import "tailwindcss";
 
-/* Paleta "Midnight": neutros fríos + degradado violeta → rosa */
-:root,
-:root[data-theme="light"] {
-  color-scheme: light;
-  --bg: #F5F5FA;
-  --bg-subtle: #ECECF5;
-  --surface: #FFFFFF;
-  --surface-elevated: #FFFFFF;
-  --fg: #0F0F1A;
-  --fg-muted: #4A4A62;
-  --fg-subtle: #5E5E76;
-  --primary: #7C3AED;
-  --primary-hover: #6D28D9;
-  --primary-soft: #EDE9FE;
-  --primary-fg: #FFFFFF;
-  --accent: #DB2777;
-  --accent-soft: #FCE7F3;
-  --border: #E2E2EE;
-  --border-strong: #8888A2;
-  --ring: #8B5CF6;
-  --danger: #BE123C;
-  --danger-hover: #9F1239;
+/* Estilo "liquid glass": vidrio claro sobre manchas de color. Solo modo oscuro. */
+:root {
+  color-scheme: dark;
+  --bg: #0b0d14;
+  --bg-subtle: rgb(255 255 255 / 0.07);
+  --surface: rgb(255 255 255 / 0.09);
+  --surface-elevated: #1d1f2c;
+  --fg: #FFFFFF;
+  --fg-muted: #E1E3EE;
+  --fg-subtle: #B9BDD0;
+  --primary: #FFFFFF;
+  --primary-hover: #E6E8F5;
+  --primary-soft: rgb(255 255 255 / 0.16);
+  --primary-fg: #11131C;
+  --accent: #FFFFFF;
+  --accent-soft: rgb(255 255 255 / 0.16);
+  --border: rgb(255 255 255 / 0.2);
+  --border-strong: rgb(255 255 255 / 0.36);
+  --ring: #FFA568;
+  --danger: #FDA4AF;
+  --danger-hover: #BE123C;
   --danger-fg: #FFFFFF;
-  --danger-soft: #FFF1F2;
-  --danger-border: #FECDD3;
-  --success: #047857;
-  --success-soft: #ECFDF5;
-  --success-border: #A7F3D0;
-  --warning: #B45309;
-  --warning-soft: #FFFBEB;
-  --warning-border: #FDE68A;
-  --info: #0369A1;
-  --info-soft: #F0F9FF;
-  --info-border: #BAE6FD;
+  --danger-soft: #34111B;
+  --danger-border: #881337;
+  --success: #34D399;
+  --success-soft: #0B2A21;
+  --success-border: #065F46;
+  --warning: #FBBF24;
+  --warning-soft: #2B200A;
+  --warning-border: #78350F;
+  --info: #38BDF8;
+  --info-soft: #0A2333;
+  --info-border: #075985;
 
   /* Badges de Tier List (S–E) con contraste >= 4.5:1 sobre texto --tier-fg */
   --tier-s: #BE123C;
@@ -45,136 +44,13 @@
   --tier-fg: #FFFFFF;
 
   /* Overlays oscuros sobre portadas de anime (con texto --tier-fg) */
-  --overlay: rgb(8 8 16 / 0.6);
-  --overlay-strong: rgb(8 8 16 / 0.9);
+  --overlay: rgb(0 0 0 / 0.6);
+  --overlay-strong: rgb(0 0 0 / 0.9);
+  --glass: rgb(11 13 20 / 0.45);
 
-  --glow-a: rgb(124 58 237 / 0.14);
-  --glow-b: rgb(219 39 119 / 0.10);
-  --glass: rgb(255 255 255 / 0.72);
-
-  --shadow-sm: 0 1px 2px 0 rgb(15 15 26 / 0.05), 0 1px 3px 0 rgb(15 15 26 / 0.06);
-  --shadow-md: 0 8px 24px -8px rgb(15 15 26 / 0.14), 0 2px 6px -2px rgb(15 15 26 / 0.06);
-  --shadow-lg: 0 24px 48px -12px rgb(15 15 26 / 0.22), 0 6px 14px -6px rgb(15 15 26 / 0.08);
-
-  /* Paleta oscura definida una sola vez y reutilizada por media query y [data-theme="dark"] */
-  --dark-bg: #09090F;
-  --dark-bg-subtle: #111119;
-  --dark-surface: #14141E;
-  --dark-surface-elevated: #1B1B28;
-  --dark-fg: #F4F4FA;
-  --dark-fg-muted: #ABABC4;
-  --dark-fg-subtle: #9090AA;
-  --dark-primary: #A78BFA;
-  --dark-primary-hover: #C4B5FD;
-  --dark-primary-soft: #241A45;
-  --dark-primary-fg: #0E0720;
-  --dark-accent: #F472B6;
-  --dark-accent-soft: #3A1430;
-  --dark-border: #25253A;
-  --dark-border-strong: #6E6E8C;
-  --dark-ring: #A78BFA;
-  --dark-danger: #FDA4AF;
-  --dark-danger-hover: #BE123C;
-  --dark-danger-fg: #FFFFFF;
-  --dark-danger-soft: #34111B;
-  --dark-danger-border: #881337;
-  --dark-success: #34D399;
-  --dark-success-soft: #0B2A21;
-  --dark-success-border: #065F46;
-  --dark-warning: #FBBF24;
-  --dark-warning-soft: #2B200A;
-  --dark-warning-border: #78350F;
-  --dark-info: #38BDF8;
-  --dark-info-soft: #0A2333;
-  --dark-info-border: #075985;
-  --dark-glow-a: rgb(139 92 246 / 0.22);
-  --dark-glow-b: rgb(236 72 153 / 0.14);
-  --dark-glass: rgb(20 20 30 / 0.7);
-  --dark-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4), 0 1px 3px 0 rgb(0 0 0 / 0.3);
-  --dark-shadow-md: 0 10px 28px -8px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.35);
-  --dark-shadow-lg: 0 28px 56px -12px rgb(0 0 0 / 0.7), 0 6px 14px -6px rgb(0 0 0 / 0.4);
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: var(--dark-bg);
-  --bg-subtle: var(--dark-bg-subtle);
-  --surface: var(--dark-surface);
-  --surface-elevated: var(--dark-surface-elevated);
-  --fg: var(--dark-fg);
-  --fg-muted: var(--dark-fg-muted);
-  --fg-subtle: var(--dark-fg-subtle);
-  --primary: var(--dark-primary);
-  --primary-hover: var(--dark-primary-hover);
-  --primary-soft: var(--dark-primary-soft);
-  --primary-fg: var(--dark-primary-fg);
-  --accent: var(--dark-accent);
-  --accent-soft: var(--dark-accent-soft);
-  --border: var(--dark-border);
-  --border-strong: var(--dark-border-strong);
-  --ring: var(--dark-ring);
-  --danger: var(--dark-danger);
-  --danger-hover: var(--dark-danger-hover);
-  --danger-fg: var(--dark-danger-fg);
-  --danger-soft: var(--dark-danger-soft);
-  --danger-border: var(--dark-danger-border);
-  --success: var(--dark-success);
-  --success-soft: var(--dark-success-soft);
-  --success-border: var(--dark-success-border);
-  --warning: var(--dark-warning);
-  --warning-soft: var(--dark-warning-soft);
-  --warning-border: var(--dark-warning-border);
-  --info: var(--dark-info);
-  --info-soft: var(--dark-info-soft);
-  --info-border: var(--dark-info-border);
-  --shadow-sm: var(--dark-shadow-sm);
-  --shadow-md: var(--dark-shadow-md);
-  --shadow-lg: var(--dark-shadow-lg);
-  --glow-a: var(--dark-glow-a);
-  --glow-b: var(--dark-glow-b);
-  --glass: var(--dark-glass);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: var(--dark-bg);
-    --bg-subtle: var(--dark-bg-subtle);
-    --surface: var(--dark-surface);
-    --surface-elevated: var(--dark-surface-elevated);
-    --fg: var(--dark-fg);
-    --fg-muted: var(--dark-fg-muted);
-    --fg-subtle: var(--dark-fg-subtle);
-    --primary: var(--dark-primary);
-    --primary-hover: var(--dark-primary-hover);
-    --primary-soft: var(--dark-primary-soft);
-    --primary-fg: var(--dark-primary-fg);
-    --accent: var(--dark-accent);
-    --accent-soft: var(--dark-accent-soft);
-    --border: var(--dark-border);
-    --border-strong: var(--dark-border-strong);
-    --ring: var(--dark-ring);
-    --danger: var(--dark-danger);
-    --danger-hover: var(--dark-danger-hover);
-    --danger-fg: var(--dark-danger-fg);
-    --danger-soft: var(--dark-danger-soft);
-    --danger-border: var(--dark-danger-border);
-    --success: var(--dark-success);
-    --success-soft: var(--dark-success-soft);
-    --success-border: var(--dark-success-border);
-    --warning: var(--dark-warning);
-    --warning-soft: var(--dark-warning-soft);
-    --warning-border: var(--dark-warning-border);
-    --info: var(--dark-info);
-    --info-soft: var(--dark-info-soft);
-    --info-border: var(--dark-info-border);
-    --shadow-sm: var(--dark-shadow-sm);
-    --shadow-md: var(--dark-shadow-md);
-    --shadow-lg: var(--dark-shadow-lg);
-  --glow-a: var(--dark-glow-a);
-  --glow-b: var(--dark-glow-b);
-  --glass: var(--dark-glass);
-  }
+  --shadow-sm: none;
+  --shadow-md: 0 10px 28px -8px rgb(0 0 0 / 0.6);
+  --shadow-lg: 0 28px 56px -12px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
@@ -221,10 +97,12 @@
   --color-overlay-strong: var(--overlay-strong);
   --color-glass: var(--glass);
 
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.375rem;
+  --radius-xl: 1.375rem;
+  --radius-2xl: 1.375rem;
+  --radius-3xl: 1.75rem;
 
   --shadow-card: var(--shadow-sm);
   --shadow-elevated: var(--shadow-md);
@@ -238,13 +116,28 @@
   box-sizing: border-box;
 }
 
+/* Manchas de color fijas detrás de todo: es lo que se ve a través del vidrio. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(45rem 35rem at 30% 55%, rgb(236 72 153 / 0.28), transparent 70%),
+    radial-gradient(55rem 40rem at 8% 0%, rgb(255 106 19 / 0.5), transparent 65%),
+    radial-gradient(55rem 45rem at 95% 55%, rgb(45 108 223 / 0.55), transparent 65%),
+    radial-gradient(45rem 35rem at 65% -5%, rgb(123 47 247 / 0.45), transparent 65%),
+    radial-gradient(45rem 35rem at 15% 100%, rgb(123 47 247 / 0.35), transparent 65%);
+}
+
+select option {
+  background: var(--surface-elevated);
+  color: var(--fg);
+}
+
 body {
   background-color: var(--bg);
-  background-image:
-    radial-gradient(60rem 32rem at 0% -10%, var(--glow-a), transparent 60%),
-    radial-gradient(50rem 28rem at 100% 0%, var(--glow-b), transparent 60%);
-  background-attachment: fixed;
-  background-repeat: no-repeat;
   color: var(--fg);
   margin: 0;
   font-family: var(--font-sans);
@@ -551,13 +444,18 @@ button {
 
 @layer components {
   /* Superficie "glass" para tarjetas y paneles */
-  .card {
-    background-color: var(--glass);
-    border: 1px solid var(--border);
+  /* Vidrio: brillo diagonal, borde claro y reflejo arriba. Sin desenfoque por tarjeta, para que no vaya lento. */
+  .card,
+  .glass {
+    background-image: linear-gradient(135deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05));
+    border: 1px solid rgb(255 255 255 / 0.24);
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-sm);
-    backdrop-filter: blur(14px) saturate(1.2);
-    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 10px 30px rgb(0 0 0 / 0.35);
+  }
+
+  .glass-blur {
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
   }
 
   .card-hover {
@@ -571,6 +469,7 @@ button {
   }
 
   .bg-brand {
+    color: var(--primary-fg);
     background-image: linear-gradient(135deg, var(--primary), var(--accent));
   }
 
@@ -581,15 +480,11 @@ button {
     color: transparent;
   }
 
-  /* Control segmentado (pestañas) */
+  /* Pestañas como píldoras de vidrio */
   .segmented {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    padding: 0.3rem;
-    border-radius: 9999px;
-    background-color: var(--bg-subtle);
-    border: 1px solid var(--border);
+    gap: 0.5rem;
   }
 
   .segmented-item {
@@ -598,22 +493,15 @@ button {
     gap: 0.5rem;
     padding: 0.5rem 1rem;
     border-radius: 9999px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--fg-muted);
-    background: transparent;
-    border: none;
-    transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .segmented-item:hover {
+    font-weight: 700;
     color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--border);
   }
 
   .segmented-item[aria-selected="true"] {
-    color: var(--fg);
-    background-color: var(--surface);
-    box-shadow: var(--shadow-sm);
+    color: var(--primary-fg);
+    background: var(--primary);
   }
 
   .segmented-item:focus-visible {
@@ -627,7 +515,7 @@ button {
     align-items: center;
     gap: 0.4rem;
     border-radius: 9999px;
-    padding: 0.375rem 0.85rem;
+    padding: 0.35rem 0.85rem;
     font-size: 0.8125rem;
     font-weight: 600;
     border: 1px solid var(--border);
@@ -670,16 +558,9 @@ button {
     min-height: 7.5rem;
     overflow: hidden;
     border-radius: var(--radius-xl);
-    border: 1px solid color-mix(in srgb, var(--tier-color) 30%, var(--border));
-    background-color: var(--glass);
-    background-image: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--tier-color) 14%, transparent),
-      transparent 60%
-    );
-    box-shadow: var(--shadow-sm);
-    backdrop-filter: blur(14px) saturate(1.2);
-    -webkit-backdrop-filter: blur(14px) saturate(1.2);
+    border: 1px solid rgb(255 255 255 / 0.24);
+    background-image: linear-gradient(135deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 10px 30px rgb(0 0 0 / 0.35);
   }
 
   .tier-label {
@@ -808,23 +689,7 @@ button {
     }
   }
 
-  /* La lista de portadas va duplicada: al recorrer la mitad, el bucle no se nota */
-  .cover-wall {
-    animation: cover-wall 80s linear infinite;
-  }
-
-  .cover-wall:hover {
-    animation-play-state: paused;
-  }
-
-  @keyframes cover-wall {
-    to {
-      transform: translateX(-50%);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .cover-wall,
     .landing-arrive {
       animation: none;
     }

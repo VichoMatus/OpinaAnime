@@ -30,15 +30,7 @@ export default async function LoginPage({
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
         {/* Cabecera de marca cálida */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div
-            aria-hidden="true"
-            className="mb-3 flex h-14 w-14 items-center justify-center bg-brand rounded-2xl text-white shadow-elevated font-display text-2xl font-extrabold"
-          >
-            OA
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">
-            Comunidad de anime entre amigos
-          </span>
+          <p className="font-display text-3xl font-extrabold tracking-tight text-primary">OpinaAnime</p>
         </div>
 
         {/* Tarjeta principal */}
