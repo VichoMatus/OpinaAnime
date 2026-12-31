@@ -295,7 +295,7 @@ export default function Dashboard({
         {spotlight && (
           <section aria-label="Lo más votado" className="glass relative mb-10 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={spotlight.imageUrl} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-2xl" />
+            <img src={spotlight.imageUrl} alt="" className="decor-blur absolute inset-0 h-full w-full scale-125 object-cover opacity-40 blur-2xl" />
             <div className="relative flex items-center gap-4 p-4 sm:gap-10 sm:p-10">
               <div className="min-w-0 flex-1">
                 <h2 className="line-clamp-3 text-2xl font-extrabold leading-tight tracking-tight sm:text-5xl">{spotlight.title}</h2>

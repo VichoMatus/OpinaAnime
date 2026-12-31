@@ -607,7 +607,7 @@ export default function AnimeThread({
       <section className="relative overflow-hidden">
         <div aria-hidden="true" className="absolute inset-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={item.imageUrl} alt="" className="h-full w-full scale-125 object-cover opacity-40 blur-3xl [mask-image:linear-gradient(black_50%,transparent)]" />
+          <img src={item.imageUrl} alt="" className="decor-blur h-full w-full scale-125 object-cover opacity-40 blur-3xl [mask-image:linear-gradient(black_50%,transparent)]" />
           <div className="absolute inset-0 bg-gradient-to-b from-bg/30 via-bg/50 to-transparent" />
         </div>
 

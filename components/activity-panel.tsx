@@ -432,7 +432,7 @@ export default function ActivityPanel({ currentUser, initialData }: { currentUse
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <section className="card relative overflow-hidden p-6 sm:p-8">
-          <div aria-hidden="true" className="bg-brand pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-md opacity-20 blur-3xl" />
+          <div aria-hidden="true" className="decor-blur bg-brand pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-md opacity-20 blur-3xl" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               <Avatar label={label} size="lg" />

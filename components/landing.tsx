@@ -142,7 +142,7 @@ export default function Landing() {
 
         {/* Cierre */}
         <section className="relative isolate overflow-hidden">
-          <div aria-hidden="true" className="absolute inset-0 -z-10 grid grid-cols-4 gap-2 opacity-60 blur-[1px] sm:grid-cols-8">
+          <div aria-hidden="true" className="decor-wall absolute inset-0 -z-10 grid grid-cols-4 gap-2 opacity-60 blur-[1px] sm:grid-cols-8">
             {WALL.map((anime) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img key={anime.title} src={anime.image} alt="" loading="lazy" className="h-full w-full object-cover" />

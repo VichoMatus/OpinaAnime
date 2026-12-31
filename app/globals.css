@@ -700,3 +700,34 @@ button {
     }
   }
 }
+
+/* Celular: vidrio sin desenfoques, que son lo que más le cuesta a la GPU.
+   Va fuera de @layer para ganarle a las utilidades de Tailwind (blur-*, shadow-*). */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .glass-blur,
+  .tier-rank,
+  .backdrop-blur-md {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* Casi opaco: sin desenfoque, el contenido que pasa por debajo taparía el texto. */
+  .glass-blur {
+    background-color: color-mix(in srgb, var(--surface-elevated) 92%, transparent);
+  }
+
+  .decor-blur,
+  .watch-spotlight-bg {
+    display: none;
+  }
+
+  .decor-wall {
+    filter: none;
+  }
+
+  .card,
+  .glass,
+  .tier-row {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 2px 8px rgb(0 0 0 / 0.3);
+  }
+}
