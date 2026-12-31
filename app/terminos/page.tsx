@@ -21,8 +21,8 @@ export default function TermsPage() {
       <section>
         <h2>Qué es OpinaAnime</h2>
         <p>
-          Un sitio gratuito y sin fines de lucro donde cada persona tiene un foro privado para que sus amigos le
-          recomienden anime y lo comenten. Aquí no se pueden ver ni descargar animes.
+          Un sitio gratuito y sin fines de lucro donde cada persona tiene un foro, privado o público, para que sus amigos
+          le recomienden anime y lo comenten. Aquí no se pueden ver ni descargar animes.
         </p>
       </section>
 
@@ -42,6 +42,10 @@ export default function TermsPage() {
           <li>Tú decides a quién le das el link de invitación. Cualquiera que lo tenga puede entrar.</li>
           <li>Puedes cambiar el link, sacar miembros y borrar lo que se publique en tu foro.</li>
           <li>
+            Tu foro es privado hasta que lo hagas público en Ajustes. Si lo haces, todas las personas con sesión verán sus
+            animes, reseñas, comentarios y nombres, incluidos los de tus amigos: avísales antes.
+          </li>
+          <li>
             Que sea privado no lo deja fuera de estas reglas: el administrador del sitio puede ver y administrar todos
             los foros.
           </li>
@@ -52,7 +56,8 @@ export default function TermsPage() {
         <h2>Lo que publicas</h2>
         <p>
           Tus recomendaciones, reseñas y comentarios siguen siendo tuyos. Nos das permiso para guardarlos y mostrarlos a
-          quienes tienen acceso al foro donde los publicaste, solo para que el sitio funcione. Tú respondes por lo que
+          quienes tienen acceso al foro donde los publicaste, solo para que el sitio funcione. Si su dueño lo hace
+          público, son todas las personas con sesión. Tú respondes por lo que
           publicas y debes tener derecho a compartirlo.
         </p>
       </section>

@@ -109,6 +109,7 @@ export default function SiteHeader({ user, showBackToForum = false, backHref = "
             {[
               { href: "/", label: "Inicio" },
               { href: "/foros", label: "Foros" },
+              { href: "/explorar", label: "Explorar" },
             ].map((item) => (
               <Link
                 key={item.href}

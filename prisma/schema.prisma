@@ -30,7 +30,7 @@ enum Tier {
   E
 }
 
-// Cada usuario es dueño de un foro privado: el foro se identifica con su dueño.
+// Cada usuario es dueño de un foro, privado salvo que lo haga público: el foro se identifica con su dueño.
 model User {
   id              String           @id @default(cuid())
   name            String?
@@ -38,6 +38,8 @@ model User {
   username        String?          @unique
   // Código del link de invitación (/unirse/código). Cambiarlo anula el link anterior.
   inviteCode      String?          @unique
+  // Foro público: toda persona con sesión puede verlo; participar sigue exigiendo ser miembro.
+  isPublic        Boolean          @default(false)
   email           String           @unique
   passwordHash    String?
   role            Role             @default(USER)

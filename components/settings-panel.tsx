@@ -17,6 +17,7 @@ interface Person {
 interface SettingsPanelProps {
   user: HeaderUser & { username: string };
   initialInviteCode: string | null;
+  initialIsPublic: boolean;
   initialMembers: Person[];
   initialForums: (Person & { username: string | null })[];
 }
@@ -39,13 +40,20 @@ async function request(url: string, method: string, body?: unknown) {
   return data;
 }
 
-export default function SettingsPanel({ user, initialInviteCode, initialMembers, initialForums }: SettingsPanelProps) {
+export default function SettingsPanel({
+  user,
+  initialInviteCode,
+  initialIsPublic,
+  initialMembers,
+  initialForums,
+}: SettingsPanelProps) {
   const router = useRouter();
   const usernameId = useId();
   const [savedUsername, setSavedUsername] = useState(user.username);
   const [username, setUsername] = useState(user.username);
   const [usernameError, setUsernameError] = useState("");
   const [inviteCode, setInviteCode] = useState(initialInviteCode);
+  const [isPublic, setIsPublic] = useState(initialIsPublic);
   const [members, setMembers] = useState(initialMembers);
   const [forums, setForums] = useState(initialForums);
   const [busy, setBusy] = useState(false);
@@ -98,8 +106,22 @@ export default function SettingsPanel({ user, initialInviteCode, initialMembers,
     });
   }
 
+  function togglePublic() {
+    const warning =
+      "¿Hacer público tu foro? Todas las personas con sesión en OpinaAnime verán sus animes, reseñas, comentarios y nombres, incluidos los de tus amigos.";
+    if (!isPublic && !window.confirm(warning)) return;
+    run(async () => {
+      const data = await request("/api/profile", "PATCH", { isPublic: !isPublic });
+      setIsPublic(data.isPublic);
+      return data.isPublic
+        ? "Tu foro ahora es público. Solo tus invitados pueden participar."
+        : "Tu foro volvió a ser privado.";
+    });
+  }
+
   function expel(member: Person) {
-    if (!window.confirm(`¿Expulsar a ${member.name}? Dejará de ver tu foro. Lo que publicó se mantiene.`)) return;
+    const effect = isPublic ? "Ya no podrá participar en tu foro, aunque lo seguirá viendo porque es público." : "Dejará de ver tu foro.";
+    if (!window.confirm(`¿Expulsar a ${member.name}? ${effect} Lo que publicó se mantiene.`)) return;
     run(async () => {
       const data = await request(`/api/forums/${user.id}/members/${member.id}`, "DELETE");
       setMembers((prev) => prev.filter((m) => m.id !== member.id));
@@ -168,6 +190,18 @@ export default function SettingsPanel({ user, initialInviteCode, initialMembers,
               </p>
             )}
           </form>
+        </section>
+
+        <section className="card p-5 sm:p-6">
+          <h2 className="text-lg font-extrabold">Tu foro es {isPublic ? "público" : "privado"}</h2>
+          <p className="mb-4 mt-1 text-sm text-fg-muted">
+            {isPublic
+              ? "Todas las personas con sesión en OpinaAnime ven sus animes, reseñas, comentarios y nombres, incluidos los de tus amigos. Solo tus invitados pueden recomendar, comentar y votar."
+              : "Solo lo ven tus invitados. Si lo haces público, todas las personas con sesión en OpinaAnime verán sus animes, reseñas, comentarios y nombres, incluidos los de tus amigos: avísales antes. Participar seguirá siendo solo con invitación."}
+          </p>
+          <button type="button" onClick={togglePublic} disabled={busy} className="btn btn-secondary text-sm">
+            {isPublic ? "Volver a hacerlo privado" : "Hacer público mi foro"}
+          </button>
         </section>
 
         <section className="card p-5 sm:p-6">

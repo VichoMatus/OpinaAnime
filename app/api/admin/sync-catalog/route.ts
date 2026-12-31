@@ -27,7 +27,7 @@ export async function GET() {
     const anilistQuery = `
       query ($page: Int) {
         Page(page: $page, perPage: 50) {
-          media(type: ANIME, sort: [POPULARITY_DESC]) {
+          media(type: ANIME, isAdult: false, sort: [POPULARITY_DESC]) {
             id
             idMal
             title { romaji english }

@@ -11,7 +11,7 @@ export default async function ForumPage({
   owner: { id: string; name: string | null; username: string | null };
   viewer: Session["user"];
 }) {
-  const forum = forumInfo(owner, viewer);
+  const forum = await forumInfo(owner, viewer);
   const [items, forums, invite] = await Promise.all([
     listForumItems(owner.id, viewer.id),
     listForums(viewer.id),

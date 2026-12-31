@@ -16,9 +16,13 @@ export interface ForumInfo {
   isOwner: boolean;
   /** Administra el foro (estados, tiers, notas, reseñas, miembros y borrar): el dueño o un admin del sitio. */
   canModerate: boolean;
+  /** Puede recomendar, comentar y votar. En un foro público, quien no es miembro solo mira. */
+  canParticipate: boolean;
+  isPublic: boolean;
 }
 
 export interface ForumLink {
+  id: string;
   username: string;
   name: string;
   animes: number;
@@ -48,25 +52,43 @@ export async function isMember(ownerId: string, userId: string): Promise<boolean
   return Boolean(row);
 }
 
-/** Ver un foro: su dueño, sus miembros y los admins del sitio (para moderar). */
-export async function canViewForum(ownerId: string, viewer: Viewer): Promise<boolean> {
+/** Participar en un foro (todo lo que escribe o borra): su dueño, sus miembros y los admins del sitio. */
+export async function canParticipate(ownerId: string, viewer: Viewer): Promise<boolean> {
   return ownerId === viewer.id || viewer.role === "ADMIN" || isMember(ownerId, viewer.id);
 }
 
-export function forumInfo(owner: { id: string; name: string | null; username: string | null }, viewer: Viewer): ForumInfo {
+/** Si suspenden al dueño, su foro deja de ser público. */
+const publicForum = { isPublic: true, bannedAt: null } satisfies Prisma.UserWhereInput;
+
+async function isPublicForum(ownerId: string): Promise<boolean> {
+  return Boolean(await prisma.user.findFirst({ where: { id: ownerId, ...publicForum }, select: { id: true } }));
+}
+
+/** Solo ver un foro: quienes participan y, si es público, cualquiera con sesión. No autoriza a escribir. */
+export async function canViewForum(ownerId: string, viewer: Viewer): Promise<boolean> {
+  return (await canParticipate(ownerId, viewer)) || isPublicForum(ownerId);
+}
+
+export async function forumInfo(
+  owner: { id: string; name: string | null; username: string | null },
+  viewer: Viewer
+): Promise<ForumInfo> {
   const isOwner = owner.id === viewer.id;
+  const [participates, isPublic] = await Promise.all([canParticipate(owner.id, viewer), isPublicForum(owner.id)]);
   return {
     id: owner.id,
     name: publicName(owner),
     username: owner.username ?? "",
     isOwner,
     canModerate: isOwner || viewer.role === "ADMIN",
+    canParticipate: participates,
+    isPublic,
   };
 }
 
 /**
- * Sesión + anime con acceso comprobado, para las rutas de /api/recommendations/[id].
- * Sin acceso responde 404, igual que si no existiera: un foro privado no se delata.
+ * Sesión + anime con permiso para participar, para las rutas de /api/recommendations/[id] (todas escriben).
+ * Sin permiso responde 404, igual que si no existiera: un foro privado no se delata.
  */
 export async function requireRecommendation(id: string) {
   const session = await getActiveSession();
@@ -83,7 +105,7 @@ export async function requireRecommendation(id: string) {
       _count: { select: { comments: true } },
     },
   });
-  if (!recommendation || !(await canViewForum(recommendation.ownerId, session.user))) {
+  if (!recommendation || !(await canParticipate(recommendation.ownerId, session.user))) {
     return { error: NextResponse.json({ error: "Recomendación no encontrada." }, { status: 404 }) };
   }
   return { user: session.user, recommendation };
@@ -99,6 +121,7 @@ function toForumLink(owner: Prisma.UserGetPayload<{ select: typeof forumLinkSele
   if (!owner.username) return [];
   return [
     {
+      id: owner.id,
       username: owner.username,
       name: publicName(owner),
       animes: owner._count.forumItems,
@@ -121,10 +144,15 @@ export async function listForums(userId: string): Promise<ForumLink[]> {
   return [...(own ? [own] : []), ...memberships.map((m) => m.owner)].flatMap((owner) => toForumLink(owner, userId));
 }
 
-/** Foros en los que el usuario no está. Solo para admins del sitio. */
-export async function listOtherForums(userId: string): Promise<ForumLink[]> {
+/** Foros en los que el usuario no está. Sin `onlyPublic` incluye los privados: solo para admins del sitio. */
+export async function listOtherForums(userId: string, onlyPublic = false): Promise<ForumLink[]> {
   const owners = await prisma.user.findMany({
-    where: { id: { not: userId }, username: { not: null }, members: { none: { memberId: userId } } },
+    where: {
+      id: { not: userId },
+      username: { not: null },
+      members: { none: { memberId: userId } },
+      ...(onlyPublic && publicForum),
+    },
     orderBy: { username: "asc" },
     select: forumLinkSelect,
   });

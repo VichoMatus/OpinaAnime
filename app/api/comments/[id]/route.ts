@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { NextResponse } from "next/server";
 import { commentDeleteBlock } from "@/lib/community";
-import { canViewForum } from "@/lib/forum";
+import { canParticipate } from "@/lib/forum";
 
 export async function DELETE(
   request: Request,
@@ -19,7 +19,7 @@ export async function DELETE(
     include: { recommendation: { select: { status: true, ownerId: true } } },
   });
 
-  if (!comment || !(await canViewForum(comment.recommendation.ownerId, session.user))) {
+  if (!comment || !(await canParticipate(comment.recommendation.ownerId, session.user))) {
     return NextResponse.json({ error: "Comentario no encontrado." }, { status: 404 });
   }
 

@@ -12,8 +12,8 @@ export default function PrivacyPage() {
     <LegalPage title="Política de privacidad" current="/privacidad">
       <section>
         <p>
-          OpinaAnime es un sitio sin fines de lucro donde cada persona tiene su propio foro privado para que sus amigos
-          le recomienden y comenten anime.
+          OpinaAnime es un sitio sin fines de lucro donde cada persona tiene su propio foro para que sus amigos le
+          recomienden y comenten anime. Los foros son privados, salvo que su dueño decida hacer público el suyo.
           Esta página explica qué datos guardamos, para qué los usamos y qué puedes hacer con ellos.
         </p>
       </section>
@@ -35,7 +35,8 @@ export default function PrivacyPage() {
             reseña, además de tus recomendaciones, comentarios, respuestas, GIFs y votos.
           </li>
           <li>
-            <strong className="text-fg">Tus foros:</strong> a cuáles perteneces y quiénes son miembros del tuyo.
+            <strong className="text-fg">Tus foros:</strong> a cuáles perteneces, quiénes son miembros del tuyo y si lo
+            hiciste público.
           </li>
           <li>
             <strong className="text-fg">Reportes y aceptación:</strong> los comentarios que reportas, con su motivo, y la
@@ -65,8 +66,8 @@ export default function PrivacyPage() {
           <li>Google, para iniciar sesión con tu cuenta de Google.</li>
           <li>GIPHY, para buscar GIFs: solo recibe el texto que escribes en el buscador de GIFs.</li>
           <li>
-            MyAnimeList (a través de Jikan) y AniList, para buscar animes: reciben el texto que escribes en el buscador
-            de animes.
+            MyAnimeList (a través de Jikan) y AniList, para buscar animes: reciben el texto que escribes en los
+            buscadores de animes y los filtros que eliges en Explorar.
           </li>
         </ul>
         <p className="mt-3">
@@ -80,16 +81,26 @@ export default function PrivacyPage() {
         <h2>Quién puede ver tu foro y tus datos</h2>
         <ul className="space-y-1">
           <li>
-            <strong className="text-fg">Las personas invitadas:</strong> tu foro es privado y solo entra quien use tu link
-            de invitación. Ven tu nombre de usuario y lo que se publica ahí. Puedes cambiar el link o expulsar a alguien
-            cuando quieras.
+            <strong className="text-fg">Las personas invitadas:</strong> tu foro empieza siendo privado y solo entra
+            quien use tu link de invitación. Ven tu nombre de usuario y lo que se publica ahí. Puedes cambiar el link o
+            expulsar a alguien cuando quieras.
+          </li>
+          <li>
+            <strong className="text-fg">Todas las personas con cuenta, si el foro es público:</strong> el dueño puede
+            hacerlo público en Ajustes y volver atrás cuando quiera. Mientras lo sea, cualquiera que inicie sesión ve sus
+            animes, reseñas, comentarios y los nombres de quienes publicaron, aunque lo hayan hecho cuando era privado.
+            Solo las personas invitadas pueden recomendar, comentar o votar.
+          </li>
+          <li>
+            <strong className="text-fg">Lo que publicas en el foro de otra persona:</strong> su dueño decide si es privado
+            o público. Si no quieres que algo tuyo se vea ahí, pídele que lo borre o escríbenos.
           </li>
           <li>
             <strong className="text-fg">El administrador del sitio:</strong> puede ver y administrar todos los foros,
             incluidos los privados. También ve los nombres y correos de las cuentas.
           </li>
           <li>
-            <strong className="text-fg">Tu correo:</strong> nunca se muestra a otros miembros. Si todavía no eliges un
+            <strong className="text-fg">Tu correo:</strong> nunca se muestra a otros usuarios. Si todavía no eliges un
             nombre de usuario, en su lugar se muestra el nombre de tu cuenta.
           </li>
         </ul>

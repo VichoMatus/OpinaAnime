@@ -43,13 +43,18 @@ function ForumList({ forums }: { forums: ForumLink[] }) {
   );
 }
 
-/** Todos los foros a los que puede entrar la persona; el admin del sitio ve también los demás. */
+/** Todos los foros que puede ver la persona; el admin del sitio ve también los demás. */
 export default async function ForumsPage() {
   const { user } = await requirePageSession("/foros");
   const isAdmin = user.role === "ADMIN";
-  const [forums, others] = await Promise.all([listForums(user.id), isAdmin ? listOtherForums(user.id) : []]);
+  const [forums, publicForums, allOthers] = await Promise.all([
+    listForums(user.id),
+    listOtherForums(user.id, true),
+    isAdmin ? listOtherForums(user.id) : [],
+  ]);
   const own = forums.filter((f) => f.isOwn);
   const joined = forums.filter((f) => !f.isOwn);
+  const others = allOthers.filter((f) => !publicForums.some((p) => p.id === f.id));
 
   return (
     <div className="flex min-h-screen flex-col text-fg">
@@ -68,6 +73,18 @@ export default async function ForumsPage() {
             <ForumList forums={joined} />
           ) : (
             <p className="text-fg-muted">Cuando abras el link de invitación de un amigo, su foro aparecerá aquí.</p>
+          )}
+        </section>
+
+        <section>
+          <h2 className="text-lg font-extrabold">Foros públicos ({publicForums.length})</h2>
+          <p className="mb-4 mt-1 text-sm text-fg-muted">
+            Puedes leerlos sin invitación; para comentar, votar o recomendar hace falta el link de su dueño.
+          </p>
+          {publicForums.length > 0 ? (
+            <ForumList forums={publicForums} />
+          ) : (
+            <p className="text-fg-muted">Todavía no hay otros foros públicos. Puedes abrir el tuyo en Ajustes.</p>
           )}
         </section>
 

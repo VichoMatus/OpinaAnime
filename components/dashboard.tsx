@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useId } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
@@ -8,16 +8,12 @@ import ForumNav from "@/components/forum-nav";
 import InviteLink from "@/components/invite-link";
 import OwnAnimeForm, { type OwnAnime } from "@/components/own-anime-form";
 import AnimeSearch, { CatalogAnime } from "@/components/anime-search";
+import RecommendForm, { type CreatedAnime } from "@/components/recommend-form";
 import Avatar from "@/components/avatar";
 import TierList, { Tier } from "@/components/tier-list";
 import { getTierBadgeClass, getTierBadgeStyle } from "@/lib/tier-styles";
 import { MessageSquareIcon, ThumbsUpIcon, SearchIcon } from "@/components/icons";
-import {
-  RATIONALE_MAX,
-  RATIONALE_MIN,
-  STATUS_LABELS,
-  validateRationale,
-} from "@/lib/community";
+import { STATUS_LABELS } from "@/lib/community";
 import type { ForumInfo, ForumLink } from "@/lib/forum";
 
 export type Role = "ADMIN" | "USER";
@@ -86,9 +82,7 @@ export default function Dashboard({
   inviteCode,
   initialRecommendations,
 }: DashboardProps) {
-  const { isOwner, canModerate } = forum;
-  const canRecommend = canModerate || forums.some((f) => f.username === forum.username);
-  const rationaleId = useId();
+  const { isOwner, canModerate, canParticipate } = forum;
   const sortSelectId = useId();
 
   const [items, setItems] = useState<ForumRecommendation[]>(initialRecommendations);
@@ -101,21 +95,7 @@ export default function Dashboard({
   const [sortBy, setSortBy] = useState<"recientes" | "vistos" | "viendo" | "votados" | "comentados" | "tier">("votados");
 
   const [selectedAnime, setSelectedAnime] = useState<CatalogAnime | null>(null);
-  const [rationale, setRationale] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState("");
   const [actionAlert, setActionAlert] = useState<{ text: string; type: "error" | "success" } | null>(null);
-
-  function handleSelectAnime(anime: CatalogAnime) {
-    setSelectedAnime(anime);
-    setFormError("");
-  }
-
-  function handleResetSelection() {
-    setSelectedAnime(null);
-    setRationale("");
-    setFormError("");
-  }
 
   async function handleToggleVote(id: string) {
     const target = items.find((it) => it.id === id);
@@ -169,68 +149,20 @@ export default function Dashboard({
     }
   }
 
-  async function handleCreateRecommendation(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selectedAnime || submitting) return;
-
-    const rationaleError = validateRationale(rationale);
-    if (rationaleError) {
-      setFormError(rationaleError);
-      return;
-    }
-
-    setSubmitting(true);
-    setFormError("");
-
-    try {
-      const res = await fetch("/api/recommendations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          forumId: forum.id,
-          title: selectedAnime.title,
-          imageUrl: selectedAnime.imageUrl,
-          rationale: rationale.trim(),
-          mal_id: selectedAnime.mal_id || (parseInt(selectedAnime.externalId, 10) || null),
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "No pudimos publicar tu recomendación.");
-      }
-
-      const newItem: ForumRecommendation = {
-        id: data.id,
-        mal_id: data.mal_id,
-        title: data.title,
-        imageUrl: data.imageUrl,
-        rationale: data.rationale,
-        adminReview: null,
-        tier: data.tier,
-        tierOrder: 0,
-        score: null,
-        status: data.status,
-        createdAt: data.createdAt,
+  function handleRecommended(anime: CreatedAnime) {
+    setItems((prev) => [
+      {
+        ...anime,
         authorId: user.id,
-        author: {
-          id: user.id,
-          name: user.name ?? "Tú",
-        },
+        author: { id: user.id, name: user.name ?? "Tú" },
         commentsCount: 0,
         votesCount: 0,
         hasVoted: false,
-      };
-
-      setItems([newItem, ...items]);
-      setStatusFilter(RECOMMENDED_FILTER);
-      handleResetSelection();
-    } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : "Ocurrió un error al publicar.");
-    } finally {
-      setSubmitting(false);
-    }
+      },
+      ...prev,
+    ]);
+    setStatusFilter(RECOMMENDED_FILTER);
+    setSelectedAnime(null);
   }
 
   function handleOwnAnimeAdded(anime: OwnAnime) {
@@ -248,7 +180,7 @@ export default function Dashboard({
     ]);
     setStatusFilter(anime.status);
     setActiveTab("foro");
-    handleResetSelection();
+    setSelectedAnime(null);
   }
 
   // Filtrado y ordenamiento en tiempo real para el Foro
@@ -328,18 +260,26 @@ export default function Dashboard({
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {isOwner ? "¿Qué anime vas a ver después?" : `Recomiéndale algo a ${forum.name} y únete al debate`}
+              {isOwner
+                ? "¿Qué anime vas a ver después?"
+                : canParticipate
+                  ? `Recomiéndale algo a ${forum.name} y únete al debate`
+                  : `El foro de ${forum.name}`}
             </h1>
             <p className="mt-1 text-sm text-fg-muted">
               {isOwner
-                ? "Tu foro privado · tú lo administras"
-                : canModerate
-                  ? `Foro de ${forum.name} · lo administras como admin del sitio`
-                  : `Foro de ${forum.name} · eres miembro`}
+                ? `Tu foro ${forum.isPublic ? "público" : "privado"} · tú lo administras`
+                : `Foro ${forum.isPublic ? "público " : ""}de ${forum.name} · ${
+                    canModerate
+                      ? "lo administras como admin del sitio"
+                      : canParticipate
+                        ? "eres miembro"
+                        : "puedes verlo, pero solo participan sus invitados"
+                  }`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canRecommend && (
+            {canParticipate && (
               <a href="#agregar" className="btn btn-secondary">
                 {isOwner ? "Agregar un anime" : "Recomendar un anime"}
               </a>
@@ -364,7 +304,7 @@ export default function Dashboard({
                   {spotlight.rationale ? `: ${spotlight.rationale}` : " lo agregó a este foro."}
                 </p>
                 <Link href={`/anime/${spotlight.id}`} className="btn btn-primary mt-5">
-                  Entrar al debate
+                  {canParticipate ? "Entrar al debate" : "Leer el debate"}
                 </Link>
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -376,7 +316,7 @@ export default function Dashboard({
         <div className="flex flex-col gap-10">
           {/* Agregar, foros e invitación: abajo, salvo en un foro vacío */}
           <aside id="agregar" className={`grid scroll-mt-24 items-start gap-5 md:grid-cols-2 lg:grid-cols-3 ${items.length ? "order-last" : ""}`}>
-            {canRecommend && (
+            {canParticipate && (
             <div className="card relative z-10 p-5 sm:p-6 shadow-elevated">
               <div className="mb-4 flex items-start gap-3">
                 <div>
@@ -392,88 +332,22 @@ export default function Dashboard({
               </div>
 
               {!selectedAnime ? (
-                <AnimeSearch onSelectAnime={handleSelectAnime} forumId={forum.id} />
+                <AnimeSearch onSelectAnime={setSelectedAnime} forumId={forum.id} />
               ) : isOwner ? (
                 <OwnAnimeForm
                   key={selectedAnime.id}
                   anime={selectedAnime}
                   onAdded={handleOwnAnimeAdded}
-                  onCancel={handleResetSelection}
+                  onCancel={() => setSelectedAnime(null)}
                 />
               ) : (
-                <form onSubmit={handleCreateRecommendation} className="form-stack">
-                  <div className="rounded-2xl border border-border bg-surface-subtle p-3 flex gap-3.5 items-center">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={selectedAnime.imageUrl}
-                      alt={selectedAnime.title}
-                      className="w-16 h-22 object-cover rounded-xl bg-surface shrink-0 shadow-card"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-bold text-fg truncate">
-                        {selectedAnime.title}
-                      </h3>
-                      <p className="text-xs text-fg-subtle mt-0.5">
-                        {[selectedAnime.type ?? "Anime", selectedAnime.year].filter(Boolean).join(" • ")}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleResetSelection}
-                        className="mt-2 text-xs font-semibold text-primary hover:text-primary-hover underline underline-offset-2 transition-colors cursor-pointer"
-                      >
-                        Elegir otro anime
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="form-field">
-                    <label htmlFor={rationaleId} className="form-label">
-                      ¿Por qué deberíamos verlo?
-                    </label>
-                    <textarea
-                      id={rationaleId}
-                      required
-                      rows={5}
-                      minLength={RATIONALE_MIN}
-                      maxLength={RATIONALE_MAX}
-                      value={rationale}
-                      onChange={(e) => setRationale(e.target.value)}
-                      aria-describedby={`${rationaleId}-count`}
-                      placeholder="Cuéntanos qué lo hace especial, su ambiente o por qué engancha, sin spoilers."
-                      className="field resize-none"
-                    />
-                    <div className="h-1 w-full overflow-hidden rounded-md bg-surface-subtle" aria-hidden="true">
-                      <div
-                        className="bg-brand h-full rounded-md transition-all"
-                        style={{ width: `${Math.min(100, (rationale.trim().length / RATIONALE_MIN) * 100)}%` }}
-                      />
-                    </div>
-                    <p
-                      id={`${rationaleId}-count`}
-                      className={`text-xs ${
-                        rationale.trim().length >= RATIONALE_MIN ? "text-success" : "text-fg-subtle"
-                      }`}
-                    >
-                      {rationale.trim().length >= RATIONALE_MIN
-                        ? `${rationale.trim().length} caracteres. ¡Listo para publicar!`
-                        : `Mínimo ${RATIONALE_MIN} caracteres (llevas ${rationale.trim().length}).`}
-                    </p>
-                  </div>
-
-                  {formError && (
-                    <div role="alert" className="form-error">
-                      <span>{formError}</span>
-                    </div>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="btn btn-primary w-full"
-                  >
-                    {submitting ? "Publicando recomendación..." : "Publicar recomendación"}
-                  </button>
-                </form>
+                <RecommendForm
+                  key={selectedAnime.id}
+                  anime={selectedAnime}
+                  forumId={forum.id}
+                  onAdded={handleRecommended}
+                  onCancel={() => setSelectedAnime(null)}
+                />
               )}
 
               {isOwner && !selectedAnime && (
@@ -671,7 +545,7 @@ export default function Dashboard({
                         ? "Agrega los animes que ya viste o comparte tu link para que tus amigos te recomienden."
                         : searchQuery
                         ? "Prueba buscando con otras palabras o limpia el filtro para ver todas las recomendaciones."
-                        : isRecommendedView && !isOwner
+                        : isRecommendedView && !isOwner && canParticipate
                           ? `¡Sé el primero en recomendarle algo a ${forum.name} con el buscador!`
                           : "Cuando haya animes aquí, los verás en esta lista."}
                     </p>
@@ -735,6 +609,13 @@ export default function Dashboard({
                           </Link>
                         )}
                         <div className="mt-auto flex items-center gap-3 pt-2 text-xs font-semibold text-fg-muted">
+                          {/* Quien solo mira ve el conteo, sin poder votar */}
+                          {!canParticipate ? (
+                            <span className="inline-flex items-center gap-1.5 py-1">
+                              <ThumbsUpIcon className="h-4 w-4" />
+                              {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
+                            </span>
+                          ) : (
                           <button
                             type="button"
                             onClick={() => handleToggleVote(item.id)}
@@ -745,6 +626,7 @@ export default function Dashboard({
                             <ThumbsUpIcon className="h-4 w-4" />
                             {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"}
                           </button>
+                          )}
                           <span className="inline-flex items-center gap-1.5" title="Comentarios">
                             <MessageSquareIcon className="h-4 w-4" />
                             {item.commentsCount}
@@ -842,7 +724,7 @@ export default function Dashboard({
                                   href={`/anime/${spotlight.id}`}
                                   className="btn btn-primary w-full text-sm sm:ml-auto sm:w-auto"
                                 >
-                                  Entrar al debate
+                                  {canParticipate ? "Entrar al debate" : "Leer el debate"}
                                 </Link>
                               </div>
                             </div>

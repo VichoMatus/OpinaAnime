@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import SiteFooter from "@/components/site-footer";
 
-const UPDATED = "21 de diciembre de 2026";
+const UPDATED = "30 de diciembre de 2026";
 
 const PAGES = [
   { href: "/terminos", label: "Términos" },

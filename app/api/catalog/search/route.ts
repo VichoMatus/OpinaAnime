@@ -37,7 +37,7 @@ export async function GET(request: Request) {
         const anilistQuery = `
           query ($search: String) {
             Page(page: 1, perPage: 6) {
-              media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
+              media(search: $search, type: ANIME, isAdult: false, sort: SEARCH_MATCH) {
                 id
                 idMal
                 title {

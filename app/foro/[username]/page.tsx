@@ -21,7 +21,7 @@ export default async function ForumByUsername({ params }: { params: Promise<{ us
         <div className="card p-8 text-center">
           <h1 className="text-2xl font-extrabold tracking-tight">Este foro es privado</h1>
           <p className="mt-2 text-sm leading-relaxed text-fg-muted">
-            Solo pueden entrar las personas invitadas. Pídele a su dueño el link de invitación.
+            Su dueño no lo hizo público, así que solo entran las personas invitadas. Pídele el link de invitación.
           </p>
           <Link href="/" className="btn btn-primary mt-6">
             Ir a mi foro

@@ -1,13 +1,34 @@
 "use client";
 
-import { useState, useEffect, type CSSProperties } from "react";
+import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  DragDropContext,
-  Droppable,
-  Draggable,
-  DropResult,
-} from "@hello-pangea/dnd";
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  pointerWithin,
+  rectIntersection,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type Over,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+  type SortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { moveTierItem, tierItems, type TierTarget, type TierZone } from "@/lib/tier-order";
 import { Tier, TIER_CONFIGS } from "@/lib/tier-styles";
 
 export type { Tier };
@@ -29,6 +50,41 @@ interface TierListProps {
   onReorder?: (updatedList: TierRecommendation[]) => void;
 }
 
+const ZONES: UniqueIdentifier[] = [...TIER_CONFIGS.map((tier) => tier.name), "BANK"];
+
+/** El banco no guarda un orden, así que sus portadas no se corren al arrastrar. */
+const bankStrategy: SortingStrategy = () => null;
+
+/** Primero la zona bajo el puntero (o bajo la portada, con teclado) y luego su portada más cercana. */
+const collisionDetection: CollisionDetection = (args) => {
+  const findZone = args.pointerCoordinates ? pointerWithin : rectIntersection;
+  const [zone] = findZone({
+    ...args,
+    droppableContainers: args.droppableContainers.filter((c) => ZONES.includes(c.id)),
+  });
+  if (!zone) return [];
+  const posters = closestCenter({
+    ...args,
+    droppableContainers: args.droppableContainers.filter((c) => c.data.current?.sortable?.containerId === zone.id),
+  });
+  return posters.length > 0 ? posters : [zone];
+};
+
+function zoneOf(over: Over): TierZone {
+  return (over.data.current?.sortable?.containerId ?? over.id) as TierZone;
+}
+
+function dropTarget({ active, over }: Pick<DragMoveEvent, "active" | "over">): TierTarget | null {
+  if (!over) return null;
+  const dragged = active.rect.current.translated;
+  return {
+    zone: zoneOf(over),
+    overId: ZONES.includes(over.id) ? null : String(over.id),
+    // El píxel de margen evita que el redondeo cuente como "después" al calzar justo con el teclado.
+    after: Boolean(dragged && dragged.left + dragged.width / 2 > over.rect.left + over.rect.width / 2 + 1),
+  };
+}
+
 export default function TierList({
   recommendations,
   canEdit,
@@ -37,6 +93,17 @@ export default function TierList({
   const [items, setItems] = useState<TierRecommendation[]>(recommendations);
   const [mounted, setMounted] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [target, setTarget] = useState<TierTarget | null>(null);
+  // Soltar una portada no debe contar como clic en su enlace al debate.
+  const ignoreClick = useRef(false);
+
+  const sensors = useSensors(
+    // Mouse y táctil por separado: PointerSensor también tomaría el dedo y bloquearía el scroll.
+    useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -46,186 +113,51 @@ export default function TierList({
     setItems(recommendations);
   }, [recommendations]);
 
-  // Obtener items ordenados de un tier específico (de izquierda a derecha por tierOrder)
-  function getTierItems(tierName: Tier): TierRecommendation[] {
-    return items
-      .filter((it) => it.tier === tierName)
-      .sort((a, b) => (a.tierOrder ?? 0) - (b.tierOrder ?? 0));
+  function handleDragMove(event: Pick<DragMoveEvent, "active" | "over">) {
+    const next = dropTarget(event);
+    setTarget((prev) =>
+      prev?.zone === next?.zone && prev?.overId === next?.overId && prev?.after === next?.after ? prev : next
+    );
   }
 
-  // Manejador de Drag and Drop completo: mover entre tiers y ordenar dentro del mismo tier
-  async function handleDragEnd(result: DropResult) {
-    const { destination, source, draggableId } = result;
+  function finishDrag() {
+    setActiveId(null);
+    setTarget(null);
+    setTimeout(() => {
+      ignoreClick.current = false;
+    }, 50);
+  }
 
-    if (!destination) return;
-
-    if (
-      destination.droppableId === source.droppableId &&
-      destination.index === source.index
-    ) {
-      return;
-    }
-
-    setErrorMessage("");
-    const sourceDroppable = source.droppableId;
-    const destDroppable = destination.droppableId;
-
-    const draggedItem = items.find((it) => it.id === draggableId);
-    if (!draggedItem) return;
-
-    const prevItems = [...items];
-    let updatedItems = [...items];
-    const itemsToPersist: { id: string; tier: Tier | null; tierOrder: number }[] = [];
-
-    // CASO 1: Reordenar dentro del mismo TIER (jerarquía de izquierda a derecha)
-    if (sourceDroppable === destDroppable && destDroppable !== "BANK") {
-      const tierName = destDroppable as Tier;
-      const tierList = getTierItems(tierName);
-
-      const [moved] = tierList.splice(source.index, 1);
-      tierList.splice(destination.index, 0, moved);
-
-      const reindexed = tierList.map((item, index) => ({
-        ...item,
-        tier: tierName,
-        tierOrder: index,
-      }));
-
-      updatedItems = updatedItems.map((item) => {
-        const found = reindexed.find((r) => r.id === item.id);
-        return found ? found : item;
-      });
-
-      reindexed.forEach((item) => {
-        itemsToPersist.push({
-          id: item.id,
-          tier: item.tier,
-          tierOrder: item.tierOrder,
-        });
-      });
-    }
-
-    // CASO 2: Mover entre diferentes TIERS en una posición específica
-    else if (sourceDroppable !== "BANK" && destDroppable !== "BANK") {
-      const sourceTier = sourceDroppable as Tier;
-      const destTier = destDroppable as Tier;
-
-      const sourceList = getTierItems(sourceTier);
-      const destList = getTierItems(destTier);
-
-      const [moved] = sourceList.splice(source.index, 1);
-      const updatedMoved = { ...moved, tier: destTier };
-
-      destList.splice(destination.index, 0, updatedMoved);
-
-      const reindexedSource = sourceList.map((item, index) => ({
-        ...item,
-        tierOrder: index,
-      }));
-
-      const reindexedDest = destList.map((item, index) => ({
-        ...item,
-        tier: destTier,
-        tierOrder: index,
-      }));
-
-      const allModified = [...reindexedSource, ...reindexedDest];
-
-      updatedItems = updatedItems.map((item) => {
-        const found = allModified.find((r) => r.id === item.id);
-        return found ? found : item;
-      });
-
-      allModified.forEach((item) => {
-        itemsToPersist.push({
-          id: item.id,
-          tier: item.tier,
-          tierOrder: item.tierOrder,
-        });
-      });
-    }
-
-    // CASO 3: Arrastrar desde el BANK hacia un TIER en posición específica
-    else if (sourceDroppable === "BANK" && destDroppable !== "BANK") {
-      const destTier = destDroppable as Tier;
-      const destList = getTierItems(destTier);
-
-      const updatedMoved = { ...draggedItem, tier: destTier };
-      destList.splice(destination.index, 0, updatedMoved);
-
-      const reindexedDest = destList.map((item, index) => ({
-        ...item,
-        tier: destTier,
-        tierOrder: index,
-      }));
-
-      updatedItems = updatedItems.map((item) => {
-        const found = reindexedDest.find((r) => r.id === item.id);
-        return found ? found : item;
-      });
-
-      reindexedDest.forEach((item) => {
-        itemsToPersist.push({
-          id: item.id,
-          tier: item.tier,
-          tierOrder: item.tierOrder,
-        });
-      });
-    }
-
-    // CASO 4: Regresar desde un TIER hacia el BANK
-    else if (sourceDroppable !== "BANK" && destDroppable === "BANK") {
-      const sourceTier = sourceDroppable as Tier;
-      const sourceList = getTierItems(sourceTier);
-
-      sourceList.splice(source.index, 1);
-
-      const reindexedSource = sourceList.map((item, index) => ({
-        ...item,
-        tierOrder: index,
-      }));
-
-      const unassignedItem = { ...draggedItem, tier: null, tierOrder: 0 };
-      const allModified = [...reindexedSource, unassignedItem];
-
-      updatedItems = updatedItems.map((item) => {
-        const found = allModified.find((r) => r.id === item.id);
-        return found ? found : item;
-      });
-
-      allModified.forEach((item) => {
-        itemsToPersist.push({
-          id: item.id,
-          tier: item.tier,
-          tierOrder: item.tierOrder,
-        });
-      });
-    }
+  async function handleDragEnd(event: DragEndEvent) {
+    finishDrag();
+    const dropped = dropTarget(event);
+    const moved = dropped && moveTierItem(items, String(event.active.id), dropped);
+    if (!moved) return;
 
     // 1. Actualización optimista instantánea
-    setItems(updatedItems);
-    if (onReorder) {
-      onReorder(updatedItems);
-    }
+    const prevItems = items;
+    setErrorMessage("");
+    setItems(moved.items);
+    onReorder?.(moved.items);
 
     // 2. Fetch en segundo plano para guardar el nuevo orden
     try {
       const res = await fetch("/api/recommendations/reorder-tier", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: itemsToPersist }),
+        body: JSON.stringify({ items: moved.changes }),
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
+        const errorData = await res.json().catch(() => ({}));
         setErrorMessage(errorData.error || "No se pudo guardar el nuevo orden de la Tier List.");
         setItems(prevItems);
-        if (onReorder) onReorder(prevItems);
+        onReorder?.(prevItems);
       }
     } catch {
       setErrorMessage("Error de conexión al guardar el orden de la Tier List.");
       setItems(prevItems);
-      if (onReorder) onReorder(prevItems);
+      onReorder?.(prevItems);
     }
   }
 
@@ -251,7 +183,7 @@ export default function TierList({
           </span>
           <span>
             <span className="sr-only">Tier {tier.name}: </span>
-            {getTierItems(tier.name).length}
+            {tierItems(items, tier.name).length}
           </span>
         </li>
       ))}
@@ -272,7 +204,7 @@ export default function TierList({
             </span>
           </div>
           <p className="text-sm leading-relaxed text-fg-muted">
-            Toca cualquier portada para leer la reseña y sumarte a las opiniones. En cada fila van del
+            Toca cualquier portada para leer la reseña y las opiniones. En cada fila van del
             favorito (puesto 1) al menos favorito, de izquierda a derecha.
           </p>
           {tierSummary}
@@ -280,7 +212,7 @@ export default function TierList({
 
         <div className="space-y-2.5">
           {TIER_CONFIGS.map((tier) => {
-            const tierItems = getTierItems(tier.name);
+            const rowItems = tierItems(items, tier.name);
 
             return (
               <section
@@ -289,15 +221,15 @@ export default function TierList({
                 className="tier-row"
                 style={tierColorVars(tier.name)}
               >
-                <TierLabel name={tier.name} subtitle={tier.subtitle} count={tierItems.length} />
+                <TierLabel name={tier.name} subtitle={tier.subtitle} count={rowItems.length} />
 
                 <div className="flex min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
-                  {tierItems.length === 0 ? (
+                  {rowItems.length === 0 ? (
                     <span className="select-none pl-1 text-sm text-fg-subtle">
                       Aún no hay animes en el Tier {tier.name}
                     </span>
                   ) : (
-                    tierItems.map((item, index) => (
+                    rowItems.map((item, index) => (
                       <Link
                         key={item.id}
                         href={`/anime/${item.id}`}
@@ -317,9 +249,30 @@ export default function TierList({
     );
   }
 
-  // Vista del dueño con Drag and Drop (@hello-pangea/dnd) con soporte de reordenamiento
+  const titleOf = (id: UniqueIdentifier) => items.find((item) => item.id === id)?.title ?? "La portada";
+  const placeOf = (over: Over) => {
+    const zone = zoneOf(over);
+    const place = zone === "BANK" ? "Terminados sin clasificar" : `Tier ${zone}`;
+    return ZONES.includes(over.id) ? place : `${place}, junto a ${titleOf(over.id)}`;
+  };
+
+  const activeItem = items.find((item) => item.id === activeId);
+  // Al venir de otra fila, una marca muestra dónde quedará; en la misma, las portadas se corren.
+  const markOf = (item: TierRecommendation) =>
+    target?.overId === item.id && target.zone !== "BANK" && target.zone !== activeItem?.tier
+      ? target.after
+        ? "after"
+        : "before"
+      : undefined;
+
+  // Vista del dueño con arrastre (dnd-kit)
   return (
-    <div className="w-full space-y-4 font-sans">
+    <div
+      className="w-full space-y-4 font-sans"
+      onClickCapture={(e) => {
+        if (ignoreClick.current) e.preventDefault();
+      }}
+    >
       <div className="card flex flex-col gap-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -336,7 +289,7 @@ export default function TierList({
         </div>
         <p className="text-sm leading-relaxed text-fg-muted">
           Arrastra las portadas para ordenarlas dentro de cada tier (de mejor a peor, de izquierda a
-          derecha) o muévelas entre filas.
+          derecha) o muévelas entre filas. En el celular, mantén presionada la portada un momento antes de moverla.
         </p>
         {tierSummary}
       </div>
@@ -354,11 +307,37 @@ export default function TierList({
         </div>
       )}
 
-      <DragDropContext onDragEnd={handleDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisionDetection}
+        onDragStart={({ active }) => {
+          ignoreClick.current = true;
+          setActiveId(String(active.id));
+        }}
+        onDragMove={handleDragMove}
+        onDragOver={handleDragMove}
+        onDragEnd={handleDragEnd}
+        onDragCancel={finishDrag}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable:
+              "Presiona espacio o Enter para tomar la portada, muévela con las flechas y presiona espacio o Enter para soltarla. Escape cancela.",
+          },
+          announcements: {
+            onDragStart: ({ active }) => `Tomaste ${titleOf(active.id)}.`,
+            onDragOver: ({ active, over }) =>
+              over ? `${titleOf(active.id)} está en ${placeOf(over)}.` : `${titleOf(active.id)} está fuera de los tiers.`,
+            onDragEnd: ({ active, over }) =>
+              over ? `Soltaste ${titleOf(active.id)} en ${placeOf(over)}.` : `${titleOf(active.id)} volvió a su lugar.`,
+            onDragCancel: ({ active }) => `Cancelado: ${titleOf(active.id)} volvió a su lugar.`,
+          },
+        }}
+      >
         {/* Filas de la Tier List */}
         <div className="space-y-2.5">
           {TIER_CONFIGS.map((tier) => {
-            const tierItems = getTierItems(tier.name);
+            const rowItems = tierItems(items, tier.name);
+            const isTarget = target?.zone === tier.name;
 
             return (
               <section
@@ -367,55 +346,30 @@ export default function TierList({
                 className="tier-row"
                 style={tierColorVars(tier.name)}
               >
-                <TierLabel name={tier.name} subtitle={tier.subtitle} count={tierItems.length} />
+                <TierLabel name={tier.name} subtitle={tier.subtitle} count={rowItems.length} />
 
-                {/* Zona Droppable para portadas */}
-                <Droppable droppableId={tier.name} direction="horizontal">
-                  {(provided, snapshot) => (
-                    <div
-                      ref={provided.innerRef}
-                      {...provided.droppableProps}
-                      className={`flex min-h-[7.5rem] min-w-0 flex-1 flex-wrap content-center items-center gap-2 p-2.5 transition-colors sm:gap-3 sm:p-3 ${
-                        snapshot.isDraggingOver ? "bg-primary-soft/50 ring-2 ring-inset ring-primary" : ""
-                      }`}
-                    >
-                      {tierItems.map((item, index) => (
-                        <Draggable
-                          key={item.id}
-                          draggableId={item.id}
-                          index={index}
-                        >
-                          {(dragProvided, dragSnapshot) => (
-                            <div
-                              ref={dragProvided.innerRef}
-                              {...dragProvided.draggableProps}
-                              {...dragProvided.dragHandleProps}
-                              className={`tier-poster group cursor-grab active:cursor-grabbing ${
-                                dragSnapshot.isDragging
-                                  ? "z-50 scale-105 border-primary shadow-modal ring-2 ring-primary"
-                                  : "hover:border-primary"
-                              }`}
-                              title={`${item.title} (Posición #${index + 1} en Tier ${tier.name})`}
-                            >
-                              <PosterFace item={item} rank={index + 1} />
-                              <DebateOverlay
-                                id={item.id}
-                                title={item.title}
-                                isDragging={dragSnapshot.isDragging}
-                              />
-                            </div>
-                          )}
-                        </Draggable>
-                      ))}
-                      {provided.placeholder}
-                      {tierItems.length === 0 && !snapshot.isDraggingOver && (
-                        <span className="select-none pl-1 text-sm text-fg-subtle">
-                          Arrastra series aquí para clasificarlas en el Tier {tier.name}
-                        </span>
-                      )}
-                    </div>
+                <DropZone
+                  id={tier.name}
+                  items={rowItems}
+                  className={`min-h-[7.5rem] min-w-0 flex-1 content-center p-2.5 sm:p-3 ${
+                    isTarget ? "bg-primary-soft/50 ring-2 ring-inset ring-primary" : ""
+                  }`}
+                >
+                  {rowItems.map((item, index) => (
+                    <SortablePoster
+                      key={item.id}
+                      item={item}
+                      rank={index + 1}
+                      mark={markOf(item)}
+                      title={`${item.title} (Posición #${index + 1} en Tier ${tier.name})`}
+                    />
+                  ))}
+                  {rowItems.length === 0 && !isTarget && (
+                    <span className="select-none pl-1 text-sm text-fg-subtle">
+                      Arrastra series aquí para clasificarlas en el Tier {tier.name}
+                    </span>
                   )}
-                </Droppable>
+                </DropZone>
               </section>
             );
           })}
@@ -436,57 +390,102 @@ export default function TierList({
             </p>
           </div>
 
-          <Droppable droppableId="BANK" direction="horizontal">
-            {(provided, snapshot) => (
-              <div
-                ref={provided.innerRef}
-                {...provided.droppableProps}
-                className={`flex min-h-[132px] flex-wrap items-center gap-2 rounded-xl border border-dashed border-border-strong p-3 transition-colors sm:gap-3 sm:p-4 ${
-                  snapshot.isDraggingOver
-                    ? "bg-primary-soft/40 ring-2 ring-inset ring-primary"
-                    : "bg-surface-subtle/50"
-                }`}
-              >
-                {bankItems.length === 0 && !snapshot.isDraggingOver ? (
-                  <div className="w-full py-6 text-center text-sm text-fg-subtle">
-                    Todo al día: no hay animes terminados pendientes de clasificar.
-                  </div>
-                ) : (
-                  bankItems.map((item, index) => (
-                    <Draggable
-                      key={item.id}
-                      draggableId={item.id}
-                      index={index}
-                    >
-                      {(dragProvided, dragSnapshot) => (
-                        <div
-                          ref={dragProvided.innerRef}
-                          {...dragProvided.draggableProps}
-                          {...dragProvided.dragHandleProps}
-                          className={`tier-poster group cursor-grab active:cursor-grabbing ${
-                            dragSnapshot.isDragging
-                              ? "z-50 scale-105 border-primary shadow-modal ring-2 ring-primary"
-                              : "hover:border-primary"
-                          }`}
-                          title={`${item.title} (Arrastrar a la Tier List)`}
-                        >
-                          <PosterFace item={item} />
-                          <DebateOverlay
-                            id={item.id}
-                            title={item.title}
-                            isDragging={dragSnapshot.isDragging}
-                          />
-                        </div>
-                      )}
-                    </Draggable>
-                  ))
-                )}
-                {provided.placeholder}
+          <DropZone
+            id="BANK"
+            items={bankItems}
+            className={`min-h-[132px] rounded-xl border border-dashed border-border-strong p-3 sm:p-4 ${
+              target?.zone === "BANK" ? "bg-primary-soft/40 ring-2 ring-inset ring-primary" : "bg-surface-subtle/50"
+            }`}
+          >
+            {bankItems.map((item) => (
+              <SortablePoster key={item.id} item={item} title={`${item.title} (Arrastrar a la Tier List)`} />
+            ))}
+            {bankItems.length === 0 && target?.zone !== "BANK" && (
+              <div className="w-full py-6 text-center text-sm text-fg-subtle">
+                Todo al día: no hay animes terminados pendientes de clasificar.
               </div>
             )}
-          </Droppable>
+          </DropZone>
         </section>
-      </DragDropContext>
+
+        <DragOverlay dropAnimation={null}>
+          {activeItem && (
+            <div className="tier-poster scale-105 cursor-grabbing border-primary bg-surface-elevated shadow-modal ring-2 ring-primary">
+              <PosterFace item={activeItem} />
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
+    </div>
+  );
+}
+
+/** Zona donde se sueltan portadas; crece hacia abajo en varias líneas. */
+function DropZone({
+  id,
+  items,
+  className,
+  children,
+}: {
+  id: TierZone;
+  items: TierRecommendation[];
+  className: string;
+  children: ReactNode;
+}) {
+  const { setNodeRef } = useDroppable({ id });
+  return (
+    <SortableContext id={id} items={items} strategy={id === "BANK" ? bankStrategy : rectSortingStrategy}>
+      <div
+        ref={setNodeRef}
+        className={`relative flex flex-wrap items-center gap-2 transition-colors sm:gap-3 ${className}`}
+      >
+        {children}
+        {items.length === 0 && <KeyboardSlot zone={id} />}
+      </div>
+    </SortableContext>
+  );
+}
+
+/**
+ * Las flechas saltan al destino con las esquinas más cercanas, y una zona vacía es tan ancha
+ * que siempre perdía contra las portadas de otras filas: este hueco invisible la hace alcanzable.
+ */
+function KeyboardSlot({ zone }: { zone: TierZone }) {
+  const { setNodeRef } = useDroppable({ id: `${zone}-slot` });
+  return <div ref={setNodeRef} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-24 w-[4.75rem]" />;
+}
+
+function SortablePoster({
+  item,
+  title,
+  rank,
+  mark,
+}: {
+  item: TierRecommendation;
+  title: string;
+  rank?: number;
+  mark?: "before" | "after";
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: item.id,
+    attributes: { roleDescription: "portada que se puede mover" },
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`tier-poster group cursor-grab touch-manipulation select-none hover:border-primary [-webkit-touch-callout:none] ${
+        isDragging ? "opacity-30" : ""
+      } ${mark === "before" ? "shadow-[-6px_0_0_var(--primary)]" : ""} ${
+        mark === "after" ? "shadow-[6px_0_0_var(--primary)]" : ""
+      }`}
+      title={title}
+    >
+      <PosterFace item={item} rank={rank} />
+      <DebateOverlay id={item.id} title={item.title} />
     </div>
   );
 }
@@ -540,15 +539,15 @@ function PosterFace({ item, rank }: { item: TierRecommendation; rank?: number })
 }
 
 /** En modo edición, la portada es el asa de arrastre; este enlace abre el debate al tocarla. */
-function DebateOverlay({ id, title, isDragging }: { id: string; title: string; isDragging: boolean }) {
+function DebateOverlay({ id, title }: { id: string; title: string }) {
   return (
     <Link
       href={`/anime/${id}`}
+      draggable={false}
       aria-label={`Ver debate de ${title}`}
       className="tier-poster-link absolute inset-0 flex items-center justify-center rounded-[inherit] bg-overlay opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100"
-      onClick={(e) => {
-        if (isDragging) e.preventDefault();
-      }}
+      // Enter en el enlace lo abre, en vez de tomar la portada.
+      onKeyDown={(e) => e.stopPropagation()}
     >
       <span className="rounded-md bg-overlay-strong px-2 py-1 text-[10px] font-bold text-tier-fg">
         Ver debate

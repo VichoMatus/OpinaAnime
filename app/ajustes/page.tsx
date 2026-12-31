@@ -10,7 +10,7 @@ export default async function SettingsPage() {
   const userId = session.user.id;
 
   const [me, members, memberships] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { inviteCode: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { inviteCode: true, isPublic: true } }),
     prisma.membership.findMany({
       where: { ownerId: userId },
       orderBy: { createdAt: "asc" },
@@ -27,6 +27,7 @@ export default async function SettingsPage() {
     <SettingsPanel
       user={session.user}
       initialInviteCode={me.inviteCode}
+      initialIsPublic={me.isPublic}
       initialMembers={members.map((m) => toPublicUser(m.member))}
       initialForums={memberships.map((m) => ({ ...toPublicUser(m.owner), username: m.owner.username }))}
     />

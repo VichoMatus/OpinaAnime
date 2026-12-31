@@ -33,7 +33,7 @@ export default async function AnimePage(props: AnimePageProps) {
 
   return (
     <AnimeThread
-      forum={forumInfo(rec.owner, user)}
+      forum={await forumInfo(rec.owner, user)}
       recommendation={{
         id: rec.id,
         mal_id: rec.mal_id,

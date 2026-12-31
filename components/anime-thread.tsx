@@ -144,7 +144,7 @@ export default function AnimeThread({
   const [adminMessage, setAdminMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
   const [threadError, setThreadError] = useState("");
 
-  const [dislikeOpen, setDislikeOpen] = useState(openDislike && !initialData.hasDisliked);
+  const [dislikeOpen, setDislikeOpen] = useState(openDislike && forum.canParticipate && !initialData.hasDisliked);
   const [dislikeBody, setDislikeBody] = useState("");
   const [dislikeGif, setDislikeGif] = useState<GifResult | null>(null);
   const [dislikeSubmitting, setDislikeSubmitting] = useState(false);
@@ -158,14 +158,15 @@ export default function AnimeThread({
     textarea?.focus({ preventScroll: true });
   }, [dislikeOpen]);
 
-  const { isOwner, canModerate } = forum;
+  const { isOwner, canModerate, canParticipate } = forum;
   const forumHref = isOwner ? "/" : `/foro/${forum.username}`;
   // Lo agregó el propio dueño: no hay recomendación que responder.
   const isOwnAnime = item.authorId === forum.id;
   const reviewRequired = adminStatus === "COMPLETED" && !isOwnAnime;
   const isAuthor = item.authorId === currentUser.id;
   const canDeleteRecommendation =
-    canModerate || (isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: comments.length }));
+    canModerate ||
+    (canParticipate && isAuthor && !recommendationDeleteBlock({ status: item.status, commentsCount: comments.length }));
   const threadLocked = !canModerate && Boolean(commentDeleteBlock(item.status));
 
   // Actualización rápida directa de Tier o Estado
@@ -502,7 +503,7 @@ export default function AnimeThread({
 
   function renderComment(comment: CommentItem, isReply: boolean) {
     const isCommentAuthor = comment.authorId === currentUser.id;
-    const canDelete = canModerate || (isCommentAuthor && !threadLocked);
+    const canDelete = canModerate || (canParticipate && isCommentAuthor && !threadLocked);
     const threadId = comment.parentId ?? comment.id;
     const authorLabel = comment.author.name;
 
@@ -550,13 +551,15 @@ export default function AnimeThread({
           )}
 
           <div className="mt-1.5 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => openReply(threadId)}
-              className="rounded-md px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              Responder
-            </button>
+            {canParticipate && (
+              <button
+                type="button"
+                onClick={() => openReply(threadId)}
+                className="rounded-md px-2 py-0.5 text-xs font-semibold text-fg-muted hover:bg-surface hover:text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Responder
+              </button>
+            )}
             {!isCommentAuthor && currentUser.role !== "ADMIN" && (
               <button
                 type="button"
@@ -705,6 +708,13 @@ export default function AnimeThread({
               </div>
             )}
 
+            {!canParticipate && (
+              <p className="mt-6 text-sm font-semibold text-fg-muted">
+                {item.votesCount} {item.votesCount === 1 ? "voto" : "votos"} · {item.dislikesCount} no me gusta
+              </p>
+            )}
+
+            {canParticipate && (
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -749,6 +759,7 @@ export default function AnimeThread({
                 </button>
               )}
             </div>
+            )}
           </div>
         </div>
       </section>
@@ -981,10 +992,12 @@ export default function AnimeThread({
             <h2 className="text-lg sm:text-xl font-extrabold text-fg tracking-tight">
               Opiniones de la comunidad ({comments.length})
             </h2>
-            <span className="hidden text-xs text-fg-subtle sm:inline">Enter envía · Shift+Enter salto de línea</span>
+            {canParticipate && (
+              <span className="hidden text-xs text-fg-subtle sm:inline">Enter envía · Shift+Enter salto de línea</span>
+            )}
           </div>
 
-          {threadLocked && (
+          {threadLocked && canParticipate && (
             <p className="border-b border-border bg-info-soft/60 px-5 py-2.5 text-xs text-info sm:px-6">
               Este anime está en &quot;{statusLabels[item.status] ?? item.status}&quot;: el debate quedó guardado y ya no se
               pueden borrar comentarios. Puedes seguir comentando.
@@ -996,11 +1009,13 @@ export default function AnimeThread({
             {comments.length === 0 ? (
               <div className="p-8 sm:p-10 text-center">
                 <p className="text-base font-bold text-fg">
-                  Aún no hay opiniones, ¡sé el primero!
+                  {canParticipate ? "Aún no hay opiniones, ¡sé el primero!" : "Aún no hay opiniones."}
                 </p>
-                <p className="mt-1 text-sm text-fg-muted">
-                  Comparte qué te pareció este anime en el recuadro de abajo para abrir la conversación.
-                </p>
+                {canParticipate && (
+                  <p className="mt-1 text-sm text-fg-muted">
+                    Comparte qué te pareció este anime en el recuadro de abajo para abrir la conversación.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="space-y-1">
@@ -1074,7 +1089,14 @@ export default function AnimeThread({
             )}
           </div>
 
+          {!canParticipate && (
+            <p className="border-t border-border px-5 py-4 text-sm text-fg-muted sm:px-6">
+              Este foro es público: puedes leerlo, pero solo comentan y votan las personas que invitó {forum.name}.
+            </p>
+          )}
+
           {/* Compositor al final, como en un chat */}
+          {canParticipate && (
           <form onSubmit={handleAddComment} className="border-t border-border p-3 sm:p-4">
             <label htmlFor={commentTextareaId} className="sr-only">
               Suma tu opinión a la conversación
@@ -1114,6 +1136,7 @@ export default function AnimeThread({
               </div>
             )}
           </form>
+          )}
         </section>
       </main>
 
