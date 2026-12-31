@@ -3,7 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { SearchIcon } from "@/components/icons";
 import RecommendForm, { addToForum } from "@/components/recommend-form";
-import { BROWSE_GENRES, BROWSE_KINDS, BROWSE_SEARCH_MAX, type BrowseAnime } from "@/lib/anilist-browse";
+import {
+  BROWSE_GENRES,
+  BROWSE_KINDS,
+  BROWSE_SEARCH_MAX,
+  findSameAnime,
+  type AnimeKey,
+  type BrowseAnime,
+} from "@/lib/anilist-browse";
 
 interface Friend {
   id: string;
@@ -13,7 +20,9 @@ interface Friend {
 const NO_FILTERS = { q: "", genre: "", kind: "", page: 1, attempt: 0 };
 
 /** Explorar animes por portada y agregarlos sin escribir su nombre. */
-export default function ExplorePanel({ friends }: { friends: Friend[] }) {
+export default function ExplorePanel({ friends, ownAnimes }: { friends: Friend[]; ownAnimes: AnimeKey[] }) {
+  // Vive aquí y no en la tarjeta: al filtrar, las tarjetas se desmontan.
+  const [owned, setOwned] = useState(ownAnimes);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [items, setItems] = useState<BrowseAnime[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -119,11 +128,24 @@ export default function ExplorePanel({ friends }: { friends: Friend[] }) {
         }`}
       >
         {items.map((anime) => (
-          <ExploreCard key={anime.externalId} anime={anime} onRecommend={() => setRecommending(anime)} />
+          <ExploreCard
+            key={anime.externalId}
+            anime={anime}
+            owned={!!findSameAnime(anime, owned)}
+            onOwned={() => setOwned((prev) => [...prev, anime])}
+            onRecommend={() => setRecommending(anime)}
+          />
         ))}
       </ul>
 
-      {!loading && !error && items.length === 0 && (
+      {/* Las temporadas siguientes se descartan: una página puede quedar vacía y haber más. */}
+      {!loading && !error && items.length === 0 && hasNextPage && (
+        <p role="status" className="text-center text-sm text-fg-muted">
+          Hasta aquí solo salieron temporadas siguientes. Carga más para seguir buscando.
+        </p>
+      )}
+
+      {!loading && !error && items.length === 0 && !hasNextPage && (
         <div className="card p-10 text-center">
           <p className="font-bold">No encontramos animes con esa búsqueda.</p>
           <button type="button" onClick={() => setFilters(NO_FILTERS)} className="btn btn-secondary mt-4 text-sm">
@@ -170,21 +192,29 @@ export default function ExplorePanel({ friends }: { friends: Friend[] }) {
   );
 }
 
-const SEEN_LABELS = { idle: "Ya lo vi", saving: "Agregando...", added: "Agregado a tu foro", exists: "Ya estaba en tu foro" };
+interface ExploreCardProps {
+  anime: BrowseAnime;
+  /** Ya está en el foro propio. */
+  owned: boolean;
+  onOwned: () => void;
+  onRecommend: () => void;
+}
 
-function ExploreCard({ anime, onRecommend }: { anime: BrowseAnime; onRecommend: () => void }) {
-  const [seen, setSeen] = useState<keyof typeof SEEN_LABELS>("idle");
+function ExploreCard({ anime, owned, onOwned, onRecommend }: ExploreCardProps) {
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function markSeen() {
-    setSeen("saving");
+  async function add(status: "COMPLETED" | "PENDING") {
+    setSaving(true);
     setError("");
     try {
-      setSeen((await addToForum(anime, { status: "COMPLETED" })) ? "added" : "exists");
+      // Si ya estaba (null), también queda marcado.
+      await addToForum(anime, { status });
+      onOwned();
     } catch (err) {
-      setSeen("idle");
       setError(err instanceof Error ? err.message : "No pudimos agregar el anime.");
     }
+    setSaving(false);
   }
 
   return (
@@ -197,15 +227,31 @@ function ExploreCard({ anime, onRecommend }: { anime: BrowseAnime; onRecommend: 
         </h2>
         <p className="text-xs text-fg-subtle">{[anime.type.replace("_", " "), anime.year].filter(Boolean).join(" • ")}</p>
         <div className="mt-auto space-y-2" aria-live="polite">
-          <button
-            type="button"
-            onClick={markSeen}
-            disabled={seen !== "idle"}
-            className="btn btn-primary min-h-9 w-full px-2 py-1.5 text-xs"
-          >
-            {SEEN_LABELS[seen]}
-            <span className="sr-only">: {anime.title}</span>
-          </button>
+          {owned ? (
+            <button type="button" disabled className="btn btn-primary min-h-9 w-full px-2 py-1.5 text-xs">
+              Ya está en tu foro<span className="sr-only">: {anime.title}</span>
+            </button>
+          ) : (
+            // Si no caben lado a lado en pantallas angostas, se apilan.
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => add("COMPLETED")}
+                disabled={saving}
+                className="btn btn-primary min-h-9 flex-1 whitespace-nowrap px-1.5 py-1.5 text-xs"
+              >
+                Ya lo vi<span className="sr-only">: {anime.title}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => add("PENDING")}
+                disabled={saving}
+                className="btn btn-secondary min-h-9 flex-1 whitespace-nowrap px-1.5 py-1.5 text-xs"
+              >
+                Lo veré<span className="sr-only">: {anime.title}</span>
+              </button>
+            </div>
+          )}
           {error && <p className="text-xs text-danger">{error}</p>}
           <button type="button" onClick={onRecommend} className="btn btn-secondary min-h-9 w-full px-2 py-1.5 text-xs">
             Recomendar<span className="sr-only">: {anime.title}</span>

@@ -1,12 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { isAnimeStatus, isValidScore, validateRationale } from "@/lib/community";
+import { findSameAnime } from "@/lib/anilist-browse";
+import { isAnimeStatus,isValidScore, validateRationale } from "@/lib/community";
 import { isMember } from "@/lib/forum";
 import { prisma } from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { isTier } from "@/lib/tier-styles";
 
-function duplicate(existing: { id: string; title: string } | null) {
+function duplicate(existing?: { id: string; title: string }) {
   return NextResponse.json(
     { error: "Este anime ya está en el foro.", recommendationId: existing?.id, title: existing?.title },
     { status: 409 }
@@ -74,13 +75,11 @@ export async function POST(request: Request) {
     details = { rationale };
   }
 
-  const findExisting = () =>
-    mal_id
-      ? prisma.recommendation.findUnique({
-          where: { ownerId_mal_id: { ownerId, mal_id } },
-          select: { id: true, title: true },
-        })
-      : null;
+  const findExisting = async () =>
+    findSameAnime(
+      { mal_id, title },
+      await prisma.recommendation.findMany({ where: { ownerId }, select: { id: true, title: true, mal_id: true } })
+    );
   const existing = await findExisting();
   if (existing) return duplicate(existing);
 

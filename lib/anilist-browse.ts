@@ -57,6 +57,7 @@ export const BROWSE_QUERY = `
         coverImage { large extraLarge }
         seasonYear
         format
+        relations { edges { relationType(version: 2) node { type format } } }
       }
     }
   }
@@ -102,6 +103,19 @@ export interface BrowseAnime {
   year: number | null;
 }
 
+export type AnimeKey = Pick<BrowseAnime, "mal_id" | "title">;
+
+const titleKey = (title: string) => title.trim().toLowerCase();
+
+/**
+ * Busca un anime en un foro por mal_id o por título: hay entradas antiguas sin mal_id o con uno que no es el de
+ * MyAnimeList. La puntuación cuenta, porque distingue temporadas (Gintama y Gintama').
+ */
+export function findSameAnime<T extends AnimeKey>(anime: AnimeKey, forum: T[]): T | undefined {
+  const title = titleKey(anime.title);
+  return forum.find((item) => (anime.mal_id && item.mal_id === anime.mal_id) || titleKey(item.title) === title);
+}
+
 interface AniListMedia {
   id: number;
   idMal?: number | null;
@@ -109,9 +123,26 @@ interface AniListMedia {
   coverImage?: { large?: string | null; extraLarge?: string | null } | null;
   seasonYear?: number | null;
   format?: string | null;
+  relations?: {
+    edges?: ({ relationType?: string | null; node?: { type?: string | null; format?: string | null } | null } | null)[] | null;
+  } | null;
 }
 
-/** Convierte la respuesta de AniList; null si no trae una página válida. */
+const SERIES_FORMATS = ["TV", "TV_SHORT", "ONA"];
+const SEASON_FORMATS = [...SERIES_FORMATS, "OVA", "SPECIAL"];
+
+/** Temporada 2 en adelante: continúa otra serie. Si la precuela es una película, sigue siendo la primera. */
+function isLaterSeason({ format, relations }: AniListMedia) {
+  return (
+    SEASON_FORMATS.includes(format ?? "") &&
+    !!relations?.edges?.some(
+      (edge) =>
+        edge?.relationType === "PREQUEL" && edge.node?.type === "ANIME" && SERIES_FORMATS.includes(edge.node.format ?? "")
+    )
+  );
+}
+
+/** Convierte la respuesta de AniList, sin las temporadas siguientes; null si no trae una página válida. */
 export function mapBrowsePage(json: unknown): { results: BrowseAnime[]; hasNextPage: boolean } | null {
   const page = (json as { data?: { Page?: { media?: AniListMedia[]; pageInfo?: { hasNextPage?: boolean } } } } | null)
     ?.data?.Page;
@@ -120,7 +151,7 @@ export function mapBrowsePage(json: unknown): { results: BrowseAnime[]; hasNextP
   const results = page.media.flatMap((m): BrowseAnime[] => {
     const title = (m?.title?.english || m?.title?.romaji)?.trim();
     const imageUrl = (m?.coverImage?.large || m?.coverImage?.extraLarge)?.trim();
-    if (!title || !imageUrl) return [];
+    if (!title || !imageUrl || isLaterSeason(m)) return [];
     return [
       {
         externalId: String(m.idMal || `al-${m.id}`),

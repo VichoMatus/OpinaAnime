@@ -46,6 +46,42 @@ describe("GET /api/catalog/browse", () => {
     });
   });
 
+  it("descarta las temporadas siguientes, también al buscar, y conserva primeras temporadas y películas", async () => {
+    const entry = (title: string, format: string, relationType?: string, node?: { type: string; format: string }) => ({
+      id: 1,
+      title: { romaji: title },
+      coverImage: { large: "https://img/1.jpg" },
+      format,
+      relations: { edges: relationType ? [{ relationType, node }] : [] },
+    });
+    const tv = { type: "ANIME", format: "TV" };
+    const found = [
+      entry("Temporada 1", "TV", "SEQUEL", tv),
+      entry("Temporada 2", "TV", "PREQUEL", tv),
+      entry("OVA posterior", "OVA", "PREQUEL", { type: "ANIME", format: "ONA" }),
+      entry("Precuela película", "TV", "PREQUEL", { type: "ANIME", format: "MOVIE" }),
+      entry("Precuela manga", "TV", "PREQUEL", { type: "MANGA", format: "MANGA" }),
+      entry("Película", "MOVIE", "PREQUEL", tv),
+      entry("Sin relaciones", "TV"),
+    ];
+    fetchMock.mockImplementation(async () =>
+      Response.json({ data: { Page: { media: found, pageInfo: { hasNextPage: true } } } })
+    );
+
+    for (const query of ["", "?q=temporada"]) {
+      const { results, hasNextPage } = await (await browse(query)).json();
+      expect(results.map((anime: { title: string }) => anime.title)).toEqual([
+        "Temporada 1",
+        "Precuela película",
+        "Precuela manga",
+        "Película",
+        "Sin relaciones",
+      ]);
+      expect(hasNextPage).toBe(true);
+    }
+    expect(sent().query).toContain("relationType(version: 2)");
+  });
+
   it("envía la búsqueda y los filtros como variables, nunca dentro de la consulta", async () => {
     const text = '") { id } isAdult: true';
     await browse(`?${new URLSearchParams({ q: text, genre: "Sci-Fi", kind: "short", page: "2" })}`);
